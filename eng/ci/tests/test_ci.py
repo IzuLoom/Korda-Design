@@ -12,7 +12,7 @@ SOURCE = Path(__file__).resolve().parents[3]
 CONTRACT = "docs/mxc/contracts/index.json"
 MANIFEST = "docs/mxc/manifests/native-abi.json"
 API = "docs/mxc/api/public-api.json"
-ALL = ["ci-self-test", "contract-links", "contract-schema", "manifest-links", "manifest-schema", "public-api", "runtime-schema"]
+ALL = ["api-coverage", "ci-self-test", "contract-links", "contract-schema", "manifest-links", "manifest-schema", "public-api", "runtime-schema"]
 
 
 class DocumentCI(unittest.TestCase):
@@ -22,7 +22,7 @@ class DocumentCI(unittest.TestCase):
         self.root = Path(self.temp.name) / "repo"
         self.root.mkdir()
         shutil.copytree(SOURCE / "schemas", self.root / "schemas")
-        for name in ("run.py", "checks.py", "registry.py", "requirements.txt"):
+        for name in ("run.py", "checks.py", "registry.py", "coverage.py", "requirements.txt"):
             self.write("eng/ci/" + name, (SOURCE / "eng/ci" / name).read_text())
         with (self.root / "eng/ci/registry.py").open("a") as f:
             f.write("\nREQUIRED_DOCUMENTS = " + repr((CONTRACT, API, MANIFEST,

@@ -7,23 +7,55 @@ The JVM and Native Image share one Java API and one native engine; Linux backend
 limitations remain explicit. The Rust SDK, C ABI, .NET SDK, Node SDK, and JSON
 Schemas are separate evidence surfaces and must be reconciled.
 
-## Contract ownership
+## Versioned candidate contracts
 
-| ID | Planned specification | Owner line |
+| ID | Specification | Owner line |
 | --- | --- | --- |
-| MXC-C01 | Architecture and public Java API | Architecture/API |
-| MXC-C02 | ABI generation, layouts, compatibility and native loading | FFM/AOT |
-| MXC-C03 | Ownership, asynchronous execution, cancellation and I/O | Architecture/API |
-| MXC-C04 | Schema mapping, Linux capabilities and security | Architecture/API + upstream audit |
-| MXC-C05 | GraalVM Native Image and automatic FFM configuration | FFM/AOT |
-| MXC-C06 | Maven modules, native distribution, dependencies and licensing | FFM/AOT |
-| MXC-C07 | Product testing, performance gates and modular product CI | Architecture/API |
+| MXC-C01 | [Architecture and public Java API](contracts/MXC-C01-architecture-api.md) | Architecture/API |
+| MXC-C02 | [ABI generation, layouts and native loading](contracts/MXC-C02-abi-binding-loader.md) | FFM/AOT |
+| MXC-C03 | [Ownership, async, cancellation and IO](contracts/MXC-C03-ownership-async-io.md) | Architecture/API |
+| MXC-C04 | [Schema mapping and Linux security](contracts/MXC-C04-schema-security-linux.md) | Architecture/API + upstream audit |
+| MXC-C05 | [GraalVM Native Image and automatic configuration](contracts/MXC-C05-native-image.md) | FFM/AOT |
+| MXC-C06 | [Maven modules, native distribution and licensing](contracts/MXC-C06-maven-distribution.md) | FFM/AOT |
+| MXC-C07 | [Testing, performance and product CI](contracts/MXC-C07-testing-product-ci.md) | Architecture/API |
 
 Source inventories and coverage manifests are owned by the upstream audit line.
 Documentation CI and the implementation graph are developed with Plan in
 parallel. Shared files and cross-contract changes require integration review.
-These rows reserve document identities; they do not claim that any contract is
-already complete or accepted.
+The [registry](contracts/index.json) records exact revision dependencies and
+evidence classes. Candidate designs do not become accepted merely because their
+document checks pass; [current phase](../../CURRENT-PHASE.md) preserves open gates.
+
+## Exact coverage and research
+
+- [Source baseline and map](research/baseline-and-source-map.md),
+  [tracked inventory](manifests/source-inventory.json) and
+  [SDK helper/conformance obligations](research/sdk-helpers-and-conformance.md).
+- [Native ABI review](research/native-abi-review.md) and
+  [complete ABI manifest](manifests/native-abi.json).
+- [Exact Schema/language correspondence](research/schema-and-language-coverage.md),
+  [Schema rows](manifests/schema-coverage.json) and
+  [Rust/.NET/Node declarations](manifests/api-coverage.json).
+- [Linux backend/security boundaries](research/linux-backend-capabilities.md)
+  and [native experiments](research/native-experiment-record.md).
+- [FFM and Native Image research](research/ffm-aot.md) and
+  [Maven/JPMS/packaged consumer evidence](research/maven-ecosystem.md).
+- [Exact static Schema validation mechanism](research/schema-validation.md).
+- [PTY bridge draining and finalization](research/pty-bridge-drain.md).
+
+## Public API, decisions and independent review
+
+- [Exact public catalog](api/public-api.json) and
+  [modular type/member reference](api/types-and-members.md).
+- [Every source row's Java disposition](api/coverage-links.json) and
+  [coverage guide](api/coverage-guide.md).
+- [Independent Java/Kotlin compilation](api/consumer-compilation.md).
+- [Prospective consumer guide](guides/consumer-guide.md).
+- [Technical decision record](decisions/core-decisions.md).
+- [Foundation review](reviews/foundation-review.md),
+  [source review](reviews/upstream-review.md),
+  [FFM/distribution review](reviews/ffm-distribution-review.md) and
+  [architecture/API/security review](reviews/architecture-review.md).
 
 ## Delivery rule
 

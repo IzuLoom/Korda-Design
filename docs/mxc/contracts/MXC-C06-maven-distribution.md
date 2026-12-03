@@ -1,6 +1,6 @@
 # MXC-C06 — Maven modules, runtime bundles, and release acceptance
 
-Revision: 1. Scope: Linux. Status: design candidate. Product implementation and publication are not authorized by this research contract. The future Maven SDK release version is not this contract revision.
+Revision: 2. Scope: Linux. Status: design candidate. Product implementation and publication are not authorized by this research contract. The future Maven SDK release version is not this contract revision.
 
 ## Coordinates and module responsibilities
 
@@ -8,8 +8,8 @@ The Maven group is `io.github.izuloom`. Coordinate ownership must be verified be
 
 | Future product path | Artifact | Java module | Responsibility |
 | --- | --- | --- | --- |
-| `modules/korda-mxc` | `korda-mxc` | `io.github.izuloom.korda.mxc` | Stable Java API, generated models, internal codec, FFM bindings, native loader, owners, and diagnostics. |
-| `modules/korda-mxc-dev` | `korda-mxc-dev` | `io.github.izuloom.korda.mxc.dev` | Explicit Dev API and Dev-schema models; delegates to the same engine. |
+| `modules/korda-mxc` | `korda-mxc` | `io.github.izuloom.korda.mxc` | Handwritten stable declarations fixed by the public catalog, generated private codecs/validators, FFM bindings, native loader, owners, and diagnostics. |
+| `modules/korda-mxc-dev` | `korda-mxc-dev` | `io.github.izuloom.korda.mxc.dev` | Handwritten explicit Dev declarations and generated private exact-schema validation; delegates to the same engine. |
 | `modules/korda-mxc-runtime` | `korda-mxc-runtime`, classified | Data-only runtime | Exact native library, runtime manifest, notices; no Linux CLI sidecar. |
 | `modules/korda-mxc-bom` | `korda-mxc-bom` | Not applicable | An aligned SDK/Dev/runtime version set. |
 | `eng/generate`, `eng/ci` | Not published | Not applicable | Binding/schema generation and build orchestration. |
@@ -94,7 +94,33 @@ Linux musl is not claimed by the GNU-target classifier. It is recorded as unsupp
 
 ## Maven build decisions
 
-Use Maven 3.10.2, Java release 25, and an isolated Maven Wrapper version. Maven 4 remains a preview at this research checkpoint. Pin plugin versions in the parent; use toolchains to choose the exact JDK rather than the machine's incidental default. The research selected the Maven 3 plugin lines: compiler 3.16.0, JAR 3.5.1, install 3.2.0, and resources 3.5.0. Their Maven 4 beta successors are not interchangeable pins. [Apache's current download page](https://maven.apache.org/download.cgi) identifies the Maven release statuses.
+Use Maven 3.10.2, Java release 25, and Maven Wrapper 3.3.4 with the `only-script` distribution. Maven 4 remains a preview at this research checkpoint. Pin plugin versions in the parent; use toolchains to choose the exact JDK rather than the machine's incidental default. The research selected the Maven 3 plugin lines: compiler 3.16.0, JAR 3.5.1, install 3.2.0, and resources 3.5.0. Their Maven 4 beta successors are not interchangeable pins. [Apache's current download page](https://maven.apache.org/download.cgi) identifies the Maven release statuses.
+
+The Foundation owner creates `mvnw` and `.mvn/wrapper/maven-wrapper.properties`
+using `org.apache.maven.plugins:maven-wrapper-plugin:3.3.4:wrapper`,
+`-Dmaven=3.10.2 -Dtype=only-script`. Set the distribution URL to the exact Maven
+Central `org/apache/maven/apache-maven/3.10.2/apache-maven-3.10.2-bin.zip` artifact.
+Verify that archive against Apache's published SHA-512, compute and commit its
+`distributionSha256Sum` during scaffolding, and fail if either comparison changes.
+Require `unzip` for this Linux build lane so the script cannot select different
+tar.gz bytes with a zip checksum. These are mechanical verification steps over
+fixed inputs, not permission to select a different Maven version. The official
+[Wrapper goal](https://maven.apache.org/tools/wrapper/maven-wrapper-plugin/wrapper-mojo.html)
+defines distribution/checksum options; its
+[3.3.4 script](https://github.com/apache/maven-wrapper/blob/maven-wrapper-3.3.4/maven-wrapper-distribution/src/resources/only-mvnw)
+shows the zip/tar selection. Wrapper scripts are future product infrastructure;
+no wrapper binary or generated product files belong in Design or Plan.
+
+Complete the release tool pins with Maven Source Plugin **3.4.0**
+(`source:jar-no-fork`), Javadoc Plugin **3.12.0** (`javadoc:jar`), Toolchains Plugin
+**3.3.0**, Clean Plugin **3.5.0**, and GPG Plugin **3.2.8** (`gpg:sign`). Use the
+standard source/Javadoc attachments for the two Java modules and strict doclint;
+do not fork duplicate compilation/generation phases to attach sources. The
+[Apache plugin index](https://maven.apache.org/plugins/index.html),
+[source goal](https://maven.apache.org/plugins/maven-source-plugin/jar-no-fork-mojo.html)
+and [Javadoc goal](https://maven.apache.org/plugins/maven-javadoc-plugin/jar-mojo.html)
+are the primary version/goal references. These ancillary release tools are
+source-documented selections; this research did not execute a signed release.
 
 Native Image consumers use `org.graalvm.buildtools:native-maven-plugin:1.1.20`. SDK-owned metadata travels inside the SDK JAR. The consumer plugin drives the application image build; it is not a transitive requirement for a JVM consumer. A tracing agent is a verification aid, not the source of completeness for Korda's ABI metadata. See [Native Build Tools](https://graalvm.github.io/native-build-tools/latest/maven-plugin.html).
 
@@ -114,13 +140,66 @@ The inspected Jackson Core 3.3.0 JAR also contains bundled/derived code notices.
 
 The JDK, GraalVM, jextract, cbindgen, Maven, and C compiler are build tooling. They are not bundled inside the SDK or native runtime JAR. A generated application binary has its own runtime/license obligations and must be tested with the chosen GraalVM distribution. Do not equate Oracle GraalVM distribution terms with Community Edition terms.
 
-The future product release records source SHA, Cargo lockfile hash, generated ABI hash, artifact hashes, compiler versions, target image digest, system dependency floor, and licenses. A compact CycloneDX/SPDX product SBOM is a product deliverable; it is not a raw experiment log. Current Design/Plan repositories retain only the release specification and conclusions and never receive product binaries, SBOM build output, caches, or Actions artifacts.
+The future product release records source SHA, Cargo lockfile hash, generated ABI hash, artifact hashes, compiler versions, target image digest, system dependency floor, and licenses. Its SBOM format is **CycloneDX 1.6 JSON**; SPDX remains the license-expression syntax, not an undecided alternative BOM format. The release set contains a Maven reactor dependency BOM and one native dependency BOM per target, preserving target-specific dependency identity rather than flattening both native builds into an ambiguous graph.
+
+Use `org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom` for
+`target/release/sbom/maven-cohort.cdx.json`. Configure `schemaVersion=1.6`,
+`outputFormat=json`, `outputReactorProjects=false`, `skipAttach=true`,
+`skipNotDeployed=false` for the local cohort assembly,
+`includeBomSerialNumber=false`, and explicit compile/provided/runtime inclusion
+with test/system inclusion disabled. Reject system-scoped dependencies instead
+of hiding them. Retain required JSpecify compile metadata and runtime Jackson
+dependencies. The [official release](https://github.com/CycloneDX/cyclonedx-maven-plugin/releases/tag/cyclonedx-maven-plugin-2.9.3)
+and [aggregate goal](https://cyclonedx.github.io/cyclonedx-maven-plugin/makeAggregateBom-mojo.html)
+describe the standard mechanism; do not copy the current website's 1.7 default
+into this pinned 1.6 configuration.
+
+Use `cargo-cyclonedx` **0.5.10**, source commit
+`769fa7dc5d23ac39d58b3c198421f7bd48d2ef5f`, against the same `mxc_ffi` manifest,
+production features, lockfile and target as the native build. Its
+[pinned CLI](https://github.com/CycloneDX/cyclonedx-rust-cargo/blob/769fa7dc5d23ac39d58b3c198421f7bd48d2ef5f/cargo-cyclonedx/src/cli.rs)
+accepts `--describe binaries --format json --spec-version 1.6 --target <triple>`.
+Select the `mxc_ffi` cdylib output and fail on a missing/duplicate subject; stage
+it as `target/release/sbom/native-linux-x86_64.cdx.json` or
+`native-linux-aarch64.cdx.json`. Use already resolved offline Cargo dependencies,
+verify the lockfile before and after generation, and fail on mutation. Do not
+use `--all-features`, include unrelated workspace tools, or count development
+dependencies as shipped engine dependencies. The upstream README's older list
+of schema versions is not authoritative over the verified 0.5.10 CLI enum.
+
+Set timestamps from the fixed product commit's `SOURCE_DATE_EPOCH`; remove the
+optional top-level native BOM `serialNumber` before deterministic serialization.
+Keep all component/dependency identities, hashes and license fields intact.
+Validate every staged document against the official fixed CycloneDX 1.6 JSON
+Schema with locally pinned references and compare complete dependency sets to
+resolved Maven/Cargo inputs. The release provenance records the three BOM hashes
+and their exact artifact/target association; these sidecars do not become a new
+Maven product module. Native ELF system dependencies remain separately recorded
+by the runtime manifest because a Cargo BOM does not discover every system DSO.
+License completeness still requires notice review; a generator is not a license
+approval service. These SBOM tools were source-reviewed, not run as a product
+release in this research.
+
+Current Design/Plan repositories retain only the release specification and
+conclusions and never receive product binaries, SBOM build output, caches, or
+Actions artifacts.
 
 ## Publication workflow and authorization
 
 The future release process has these explicit stages: build and test; assemble artifacts locally; verify POM/source/Javadoc/license/signature content; test the unpublished bundle from an isolated repository; stage to the publishing service under separately granted release authorization; verify staging; publish under release authorization. Research completion does not authorize any of these external publication actions.
 
 For future Maven Central publication use the Central Portal mechanism, with a pinned `central-publishing-maven-plugin` version. Version 0.12.0 is documented at this checkpoint. Use `skipUpload` for a local bundle check and keep automatic publishing disabled until the release workflow explicitly authorizes it. The plugin does not itself generate all required source/Javadoc/signature/POM prerequisites. [Sonatype's Maven publishing documentation](https://central.sonatype.org/publish/publish-portal-maven/) and [requirements](https://central.sonatype.org/publish/requirements/) are the authority.
+
+The signing profile uses GPG Plugin 3.2.8's standard pure-Java `bc` signer with
+`bestPractices=true` and `useAgent=false`. The future release environment supplies
+`MAVEN_GPG_KEY`, `MAVEN_GPG_KEY_FINGERPRINT` and `MAVEN_GPG_PASSPHRASE` through its
+authorized secret mechanism; never interpolate their values into command text,
+POMs or logs. Sign the final POM/main/attached artifacts at `verify`, after their
+bytes are fixed, and include detached signatures in the local release bundle.
+An unsigned dry run verifies assembly only and cannot satisfy signature
+acceptance. The [official signing goal](https://maven.apache.org/plugins/maven-gpg-plugin/sign-mojo.html)
+defines the BC signer and environment inputs. No signing key or publishing
+credential was created or used in this research.
 
 No credentials belong in repository files. A product release CI secret store is a future implementation concern; this research neither provisions credentials nor sends anything to Maven Central. Published coordinates are immutable; a bad artifact requires a new version and a documented advisory, not replacement of existing bytes.
 

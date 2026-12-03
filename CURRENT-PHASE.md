@@ -2,7 +2,8 @@
 
 **Batch:** Korda-Mxc-01
 
-**State:** research and detailed design in progress
+**State:** detailed design candidate; required Linux research acceptance remains
+blocked on host capabilities
 
 **Product implementation authorized:** false
 
@@ -17,31 +18,58 @@ The selected source baseline is Microsoft MXC `v1.1.0`, commit
 development contract `1.1.0-alpha` are distinct surfaces. Source revision, SDK
 release version, and JSON contract version are not interchangeable.
 
-## Current work
+## Completed candidate design scope
 
-1. Establish English modular documentation, contributor rules, Schemas, templates,
-   dependency-aware Python documentation CI, and a recoverable Design/Plan handoff.
-2. Audit every public ABI, SDK, and Schema capability against the pinned source.
-3. Specify Java public API, resources, concurrency, cancellation, timeout, I/O,
-   Linux security, and precise unsupported-capability behavior.
-4. Validate FFM and Native Image locally, then bind the resulting design to
-   executable implementation tasks without authorizing production code.
+The catalogs contain 2,496 tracked source paths, 88 ABI entries, 1,339 public
+cross-language declarations and 785 Schema rows. Every one of the 2,212
+API/ABI/Schema rows has an explicit Java/internal/unsupported/excluded disposition
+and implementation/test ownership. The public catalog fixes 86 types and 763
+declarations, including record/enum members and complete semantics/Javadoc.
 
-## Evidence boundary
+Seven versioned candidate contracts specify architecture/API, generated ABI and
+loading, ownership/async/IO, exact schemas and Linux security, Native Image,
+Maven distribution, and testing/product CI. Core mechanisms and choices are
+fixed. Remaining execution work is expressed as concrete gates, not an invitation
+to redesign the architecture. No production SDK has been implemented here.
 
-The previous local work contained uncommitted CI drafts and FFM probe sources,
-not integrated deliverables or successful experiments. The remote `mxc` branches
-initially pointed at each repository's initial commit. No prior MXC task PR was
-found during this continuation check.
+## Actual evidence and its limits
 
-This environment initially exposes OpenJDK 21, without an available Java 25
-compiler, GraalVM Native Image, Maven, or Rust compiler on PATH. The official GraalVM Community release and Maven downloads subsequently
-provided a working Java 25 compiler, Native Image and Maven. The pinned Rust
-1.93.0 toolchain also built the unmodified MXC C ABI locally. Java FFM mechanism
-experiments are progressing; the latest GraalVM distribution exposed a native
-compiler issue that is being investigated. Complete API consumer compilation
-and end-to-end JVM/AOT MXC behavior remain separate, unfinished gates.
-Research completion must not be declared while those required gates remain open.
+| Evidence | Observed result |
+| --- | --- |
+| Locked unmodified Rust build | Succeeded; exactly 48 Linux production exports, five layouts and 20 field offsets verified |
+| Upstream native/contract tests | 73 unit, 12 FFI integration and 970 exact-contract assertions passed; these are not all real isolation tests |
+| Generated Rust/header/Java FFM | Actual MXC ABI calls and all required descriptor resolutions passed on JVM and default-O2 Native Image |
+| Nonblocking POSIX IO | Binary data, backpressure, captured errno/variadic calls, cancellation and EPIPE mechanisms passed on JVM/AOT |
+| Actual upstream PTY bridge | Six Rust/JVM/portable-O2 AOT comparisons reproduced premature-finalizer truncation and verified the drain-before-finalize order; this is transport-fixture evidence, not isolation |
+| Independent Maven consumers | Classpath and JPMS packaged native loading and automatic AOT metadata/resources passed; portable CPU-target output ran on the current x86_64 host |
+| Java/Kotlin declarations | Fourteen consumer/Javadoc cases met expected outcomes, including five intentional compilation failures; this proves typing rather than product execution |
+| Static Schema mechanism | Three actual schemas generated 1,108 predicates; 191 selected cases agreed with a draft-07 oracle on JVM/AOT; not every field/branch has product runtime acceptance |
+| Documentation CI | Formal records, references and Git routing are checked locally/remotely; actual PR/run identities are in Plan's handoff |
+
+The shared-arena stress fixture exposed a GraalVM compiler optimization defect.
+Its narrow workaround is recorded, but chosen confined-owner paths and packaged
+consumers passed without it. The product does not globally enable that workaround
+or disable temporal-safety checks.
+
+## Open research and release gates
+
+The actual default strict Bubblewrap attempt returned native status 0 and
+launcher exit 1 because the host refused a NETLINK_ROUTE socket during namespace
+setup. The explicitly executed upstream real echo test failed similarly. This is
+**not successful isolated execution**. No experiment removed network isolation
+or used an unsandboxed fallback to obtain a passing result.
+
+Positive Bubblewrap filesystem/network/IO/PTY behavior requires a provisioned
+Linux host. Positive LXC, AArch64 execution, the Ubuntu 24.04/glibc 2.39 release
+floor, full future SDK runtime scenarios and product benchmarks remain
+unaccepted. These experiments ran on Debian 13/glibc 2.41 x86_64 and do not prove
+the other lanes or production readiness. Research must not be labeled fully
+accepted while a required research gate remains blocked.
+
+The planned classifiers are GNU/Linux x86_64 and AArch64, with the fixed Ubuntu
+24.04/glibc 2.39/OpenSSL 3 target floor. Exact dependency inspection and matching
+host execution are mandatory before any future release. Implementation tasks
+remain `planned_candidate` and do not acquire authorization from research results.
 
 The canonical, continuously maintained progress and next-action record belongs in
 [Plan's handoff](https://github.com/IzuLoom/Korda-Plan/blob/mxc/ledger/evidence/batches/Korda-Mxc-01/handoff.md).

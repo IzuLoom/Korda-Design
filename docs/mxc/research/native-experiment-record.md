@@ -42,3 +42,35 @@ For the restricted-host diagnostic, call `mxc_run_json` with contract `1.0.0`, c
 ## Open acceptance
 
 The positive end-to-end Bubblewrap execution/security/IO/PTY suite is not complete on this restricted host. LXC positive integration, AArch64 execution, release-build distribution baselines and performance measurements are also not established by these native experiments. They remain explicit acceptance work rather than inferred pass results. Core source conclusions and exact manifests remain usable while those host-dependent checks are outstanding.
+
+## Local VM feasibility follow-up
+
+The final review considered a locally emulated Linux guest as a way to run the
+strict backend under its own kernel without changing host security settings.
+QEMU software emulation would not require KVM, TAP, host root privileges or a
+weaker MXC request. Only project-owned guest files would be exposed; no external
+machine or paid service was provisioned.
+
+The inspected environment had adequate space and memory (approximately 12 GiB
+free disk and 9 GiB available memory) but no QEMU executable, guest kernel,
+installed kernel modules or `/dev/kvm`. KVM absence alone is not a software
+emulation blocker. Ordinary HTTPS acquisition of the official Debian package
+repository and the configured package cache timed out. There were no local apt
+package indexes or archive cache, and a read-only package query also encountered
+an existing host configuration permission restriction. No proxy, host policy or
+permission configuration was changed to work around those observations.
+
+Building the emulator and kernel from source would also require absent tools
+and headers: ninja/meson, flex/bison, and GLib/pixman development metadata were
+not present. GCC, make, pkg-config and Perl alone do not supply that missing
+toolchain. With ordinary package acquisition unavailable, this route was stopped
+before any VM boot. The result is **blocked environment setup**, not a failed
+guest isolation test or proof that local software emulation is technically
+unsuitable. It does not alter the separately observed native NETLINK_ROUTE denial.
+
+To resume, supply an ordinarily obtainable local QEMU system emulator and a
+verified Linux kernel/root filesystem, or use a provisioned Linux test host.
+Run the original default isolation request unchanged, then the paired positive
+and negative backend tests. Guest execution, if used, must be recorded with its
+own kernel, distribution, CPU/emulation and runtime conditions; it cannot
+automatically satisfy native AArch64 or the Ubuntu release-floor gates.

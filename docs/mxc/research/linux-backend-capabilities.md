@@ -36,6 +36,17 @@ Bubblewrap uses a dedicated spawning thread to keep its `--die-with-parent` rela
 
 LXC kill stops the **container**, not only the workload. One live sandbox may claim a particular container name per embedding process. The claim lasts until the handle is dropped. Cleanup, stale proxy mapping checks and network teardown are owed on all terminal paths. Teardown warnings should be collected before final handle destruction whenever the ABI still exposes them. Source: [LXC streaming contract](https://github.com/microsoft/mxc/blob/c66201839d63cae2239db5e92f1f1d6076cf5181/docs/backends/lxc/lxc-backend.md).
 
+## Common UI policy limitation
+
+The pinned [common model](https://github.com/microsoft/mxc/blob/c66201839d63cae2239db5e92f1f1d6076cf5181/src/mxc-sdk/src/core/mxc_common/models.rs)
+explicitly states that LXC and Bubblewrap accept and ignore the common UI policy.
+Its presence/defaults survive normalization but these Linux runners do not
+enforce clipboard, injection or UI-disable controls from that block. Schema
+acceptance must not be described as enforcement or native rejection. MXC-C04
+selects an explicitly stricter Java preflight refusal of any present UI block
+on Linux-local execution, preserving source behavior as evidence while refusing
+to offer an unenforced security requirement as a successful SDK operation.
+
 ## Network guarantees and limitations
 
 | Policy issue | Required Java description |

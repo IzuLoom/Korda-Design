@@ -1,6 +1,6 @@
 # MXC-C05 — GraalVM Native Image and automatic FFM configuration
 
-Revision: 1. Scope: Linux. Status: design candidate with executable mechanism and real-MXC ABI evidence; the complete product matrix remains a separate acceptance gate. Contract revision is independent of the future SDK release version.
+Revision: 2. Scope: Linux. Status: design candidate with executable mechanism and real-MXC ABI evidence; the complete product matrix remains a separate acceptance gate. Contract revision is independent of the future SDK release version.
 
 ## Runtime architecture
 
@@ -33,7 +33,7 @@ Do not rely on jextract's instance-bound convenience callback allocator for this
 
 ## POSIX downcalls
 
-The nonblocking fd adapter uses libc directly through FFM. It remains internal and is governed by the ownership contract. Include the exact descriptors for `poll`, `read`, `write`, `close`, `fcntl`, `sigemptyset`, `sigaddset`, `sigpending`, `sigismember`, `pthread_sigmask`, and `sigtimedwait` used by the implementation. The loader additionally uses `geteuid` to verify ownership before any MXC load. Its GNU C return is unsigned `uid_t`, carried as Java `int` with the same 32 bits; its Native Image metadata uses canonical `returnType: "int"`, an empty parameter list, and no errno capture. Do not put the noncanonical spelling `unsigned int` into foreign metadata. Resolve it from the platform default lookup only after checking native-access permission. Include any further helper only when its source contract and tests require it.
+The nonblocking fd adapter uses libc directly through FFM. It remains internal and is governed by the ownership contract. Include the exact descriptors for `poll`, `read`, `write`, `fcntl`, `sigemptyset`, `sigaddset`, `sigpending`, `sigismember`, `pthread_sigmask`, and `sigtimedwait` used by the implementation. Transferred descriptors are released exactly once through the existing `mxc_native_pipe_close` descriptor, not a competing product libc `close` path; a standalone research pipe fixture may bind libc close for its own non-MXC endpoints. The loader additionally uses `geteuid` to verify ownership before any MXC load. Its GNU C return is unsigned `uid_t`, carried as Java `int` with the same 32 bits; its Native Image metadata uses canonical `returnType: "int"`, an empty parameter list, and no errno capture. Do not put the noncanonical spelling `unsigned int` into foreign metadata. Resolve it from the platform default lookup only after checking native-access permission. Include any further helper only when its source contract and tests require it.
 
 `fcntl` is variadic: the selected adapter consistently uses the three-`int` descriptor and `Linker.Option.firstVariadicArg(2)`, including a harmless third zero argument for `F_GETFL`. `F_SETFL` receives the updated flags as its third argument. A future two-argument form would be a separate descriptor with its own options; it cannot silently reuse the three-argument entry. Error-bearing libc calls use `Linker.Option.captureCallState("errno")`; immediately read the call's captured segment before another operation can overwrite the state. `pthread_sigmask` returns an error number directly and must not be treated as an errno-returning call.
 

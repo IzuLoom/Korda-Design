@@ -10,9 +10,13 @@ REQUIRED_DOCUMENTS: tuple[str, ...] = (
     "docs/mxc/manifests/native-abi.json",
     "docs/mxc/manifests/api-coverage.json",
     "docs/mxc/manifests/schema-coverage.json",
+    "docs/mxc/contracts/index.json",
+    "docs/mxc/api/public-api.json",
+    "docs/mxc/api/coverage-links.json",
+    "schemas/public-api-v1.schema.json",
+    "schemas/api-coverage-links-v1.schema.json",
     "schemas/runtime-manifest-v1.schema.json",
     "schemas/expected-runtimes-v1.schema.json",
-    "docs/mxc/contracts/index.json",
 )
 
 
@@ -46,6 +50,7 @@ CHECKS = {
     "public-api": Check(("python3", "eng/ci/checks.py", "public-api")),
     "runtime-schema": Check(("python3", "eng/ci/checks.py", "runtime-schema"),
                             ("jsonschema==4.23.0",)),
+    "api-coverage": Check(("python3", "eng/ci/coverage.py"), ("jsonschema==4.23.0",)),
 }
 TYPES = {
     "prose": DocumentType(),
@@ -59,7 +64,9 @@ TYPES = {
     "public-api": DocumentType(("public-api",)),
     "api-reference": DocumentType(("public-api",)),
     "runtime-format-schema": DocumentType(("runtime-schema",)),
-    "ci-tooling": DocumentType(("ci-self-test",), ("contract-index", "manifest", "public-api", "runtime-format-schema")),
+    "api-coverage": DocumentType(("api-coverage",)),
+    "api-coverage-schema": DocumentType((), ("api-coverage",)),
+    "ci-tooling": DocumentType(("ci-self-test",), ("contract-index", "manifest", "public-api", "api-coverage", "runtime-format-schema")),
 }
 REGISTRATIONS = (
     Registration(("README.md", "AGENTS.md", "CURRENT-PHASE.md", "docs/*.md",
@@ -72,6 +79,9 @@ REGISTRATIONS = (
     Registration(("docs/mxc/api/public-api.json",), ("public-api",)),
     Registration(("schemas/runtime-manifest-v1.schema.json", "schemas/expected-runtimes-v1.schema.json"),
                  ("runtime-format-schema",)),
+    Registration(("docs/mxc/api/coverage-links.json",), ("api-coverage",)),
+    Registration(("schemas/public-api-v1.schema.json", "schemas/api-coverage-links-v1.schema.json"),
+                 ("api-coverage-schema",)),
     Registration(("eng/ci/*.py", "eng/ci/requirements.txt", ".github/workflows/*.yml"), ("ci-tooling",)),
 )
 
@@ -98,6 +108,14 @@ def reference_registrations(root: Path) -> tuple[Registration, ...]:
             continue
         if targets:
             rows.append(Registration(targets, (kind,)))
+    coverage = root / "docs/mxc/api/coverage-links.json"
+    if coverage.is_file():
+        try:
+            data = json.loads(coverage.read_text())
+            targets = tuple(sorted({data["public_api"]} | {row["manifest"] for row in data["sources"]}))
+            rows.append(Registration(targets, ("api-coverage",)))
+        except (ValueError, TypeError, KeyError, AttributeError):
+            pass
     return tuple(rows)
 
 
