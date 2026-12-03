@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/IzuLoom/Korda-Design/raw/mxc/schemas/runtime-manifest-v1.schema.json",
+  "title": "Korda.Mxc native runtime manifest, format revision 1",
+  "description": "Maintained distribution format. Validating this schema does not validate any native binary or authorize publication.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "sdkVersion",
+    "nativeVersion",
+    "upstreamCommit",
+    "classifier",
+    "targetTriple",
+    "libc",
+    "abiManifestSha256",
+    "nativeFeatures",
+    "files",
+    "systemDependencies",
+    "licenses"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "sdkVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "nativeVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "upstreamCommit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "classifier": {
+      "enum": [
+        "linux-x86_64",
+        "linux-aarch64"
+      ]
+    },
+    "targetTriple": {
+      "enum": [
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu"
+      ]
+    },
+    "libc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "family",
+        "minimumVersion"
+      ],
+      "properties": {
+        "family": {
+          "const": "glibc"
+        },
+        "minimumVersion": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+(?:\\.[0-9]+)?$"
+        }
+      }
+    },
+    "abiManifestSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "nativeFeatures": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+        "not": {
+          "enum": [
+            "test-support",
+            "dotnetsdk"
+          ]
+        }
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "role",
+          "sha256",
+          "executable"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 512,
+            "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*$"
+          },
+          "role": {
+            "enum": [
+              "shared-library",
+              "helper",
+              "notice"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "executable": {
+            "type": "boolean"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "role": {
+                  "const": "helper"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "executable": {
+                  "const": true
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "executable": {
+                  "const": false
+                }
+              }
+            }
+          }
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "systemDependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "backend",
+          "component",
+          "requirement",
+          "probe"
+        ],
+        "properties": {
+          "backend": {
+            "enum": [
+              "runtime",
+              "bubblewrap",
+              "lxc"
+            ]
+          },
+          "component": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "requirement": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "probe": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.-]*$"
+          }
+        }
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "licenses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "component",
+          "version",
+          "licenseExpression",
+          "noticePath",
+          "sourceUrl"
+        ],
+        "properties": {
+          "component": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "licenseExpression": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "noticePath": {
+            "type": "string",
+            "maxLength": 512,
+            "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*$"
+          },
+          "sourceUrl": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://",
+            "maxLength": 2048
+          }
+        }
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "classifier": {
+            "const": "linux-x86_64"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "targetTriple": {
+            "const": "x86_64-unknown-linux-gnu"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "classifier": {
+            "const": "linux-aarch64"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "targetTriple": {
+            "const": "aarch64-unknown-linux-gnu"
+          }
+        }
+      }
+    }
+  ]
+}

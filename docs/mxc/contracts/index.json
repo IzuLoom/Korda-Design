@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "implementation_authorized": false,
+  "contracts": [
+    {
+      "id": "MXC-C02",
+      "version": 1,
+      "title": "Native ABI, generated bindings and library loading",
+      "status": "candidate",
+      "evidence": [
+        "source_audited",
+        "mechanism_verified",
+        "consumer_compiled",
+        "not_run"
+      ],
+      "spec_path": "docs/mxc/contracts/MXC-C02-abi-binding-loader.md",
+      "dependencies": []
+    },
+    {
+      "id": "MXC-C05",
+      "version": 1,
+      "title": "GraalVM Native Image and automatic FFM configuration",
+      "status": "candidate",
+      "evidence": [
+        "source_audited",
+        "mechanism_verified",
+        "consumer_compiled",
+        "not_run"
+      ],
+      "spec_path": "docs/mxc/contracts/MXC-C05-native-image.md",
+      "dependencies": [
+        {
+          "id": "MXC-C02",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "id": "MXC-C06",
+      "version": 1,
+      "title": "Maven modules, runtime bundles and release acceptance",
+      "status": "candidate",
+      "evidence": [
+        "source_audited",
+        "mechanism_verified",
+        "consumer_compiled",
+        "not_run"
+      ],
+      "spec_path": "docs/mxc/contracts/MXC-C06-maven-distribution.md",
+      "dependencies": [
+        {
+          "id": "MXC-C02",
+          "version": 1
+        },
+        {
+          "id": "MXC-C05",
+          "version": 1
+        }
+      ]
+    }
+  ]
+}

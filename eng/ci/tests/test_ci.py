@@ -12,7 +12,7 @@ SOURCE = Path(__file__).resolve().parents[3]
 CONTRACT = "docs/mxc/contracts/index.json"
 MANIFEST = "docs/mxc/manifests/native-abi.json"
 API = "docs/mxc/api/public-api.json"
-ALL = ["ci-self-test", "contract-links", "contract-schema", "manifest-links", "manifest-schema", "public-api"]
+ALL = ["ci-self-test", "contract-links", "contract-schema", "manifest-links", "manifest-schema", "public-api", "runtime-schema"]
 
 
 class DocumentCI(unittest.TestCase):
@@ -147,6 +147,52 @@ class DocumentCI(unittest.TestCase):
         self.commit("schema")
         self.assertEqual(self.selected()["checks"], ["manifest-links", "manifest-schema"])
         self.execute()
+
+    def test_runtime_format_schema_has_its_own_lightweight_check(self):
+        path = self.root / "schemas/runtime-manifest-v1.schema.json"
+        path.write_text(path.read_text() + "\n")
+        self.commit("runtime format schema")
+        self.assertEqual(self.selected()["checks"], ["runtime-schema"])
+        result = self.execute()
+        self.assertIn("0 current document(s)", result.stdout)
+        self.assertNotIn("PASS manifest-schema", result.stdout)
+
+    def test_invalid_runtime_schema_fails_without_generated_instance(self):
+        self.mutate("schemas/runtime-manifest-v1.schema.json", lambda d: d.update(type="invalid-type"))
+        self.commit("invalid runtime schema")
+        self.assertEqual(self.selected()["checks"], ["runtime-schema"])
+        self.assertIn("invalid-type", self.execute(expected=1).stderr)
+
+    def test_runtime_schema_deletion_is_not_a_pass(self):
+        (self.root / "schemas/runtime-manifest-v1.schema.json").unlink()
+        self.commit("delete runtime schema")
+        self.assertEqual(self.selected()["checks"], ["runtime-schema"])
+        self.assertIn("No such file", self.execute(expected=1).stderr)
+
+    def test_trust_catalog_schema_change_uses_same_deduplicated_check(self):
+        for name in ("runtime-manifest-v1.schema.json", "expected-runtimes-v1.schema.json"):
+            path = self.root / "schemas" / name
+            path.write_text(path.read_text() + "\n")
+        self.commit("both runtime formats")
+        self.assertEqual(self.selected()["checks"], ["runtime-schema"])
+        self.assertEqual(self.execute().stdout.count("PASS runtime-schema"), 1)
+
+    def test_invalid_trust_catalog_schema_fails(self):
+        self.mutate("schemas/expected-runtimes-v1.schema.json", lambda d: d.update(type="invalid-trust-type"))
+        self.commit("invalid trust schema")
+        self.assertEqual(self.selected()["checks"], ["runtime-schema"])
+        self.assertIn("invalid-trust-type", self.execute(expected=1).stderr)
+
+    def test_runtime_file_roles_control_executable_permission(self):
+        from jsonschema import Draft202012Validator
+        grammar = json.loads((self.root / "schemas/runtime-manifest-v1.schema.json").read_text())
+        validator = Draft202012Validator(grammar["properties"]["files"]["items"])
+        for role, executable in (("shared-library", False), ("notice", False), ("helper", True)):
+            descriptor = {"path": "native/file", "role": role, "sha256": "0" * 64,
+                          "executable": executable}
+            self.assertTrue(validator.is_valid(descriptor))
+            descriptor["executable"] = not executable
+            self.assertFalse(validator.is_valid(descriptor))
 
     def test_contract_changes_select_schema_and_links(self):
         self.mutate(CONTRACT, lambda d: d["contracts"][0].update(title="Revised title"))

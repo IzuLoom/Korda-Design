@@ -10,6 +10,9 @@ REQUIRED_DOCUMENTS: tuple[str, ...] = (
     "docs/mxc/manifests/native-abi.json",
     "docs/mxc/manifests/api-coverage.json",
     "docs/mxc/manifests/schema-coverage.json",
+    "schemas/runtime-manifest-v1.schema.json",
+    "schemas/expected-runtimes-v1.schema.json",
+    "docs/mxc/contracts/index.json",
 )
 
 
@@ -41,6 +44,8 @@ CHECKS = {
     "manifest-schema": Check(("python3", "eng/ci/checks.py", "manifest-schema"),
                              ("jsonschema==4.23.0",)),
     "public-api": Check(("python3", "eng/ci/checks.py", "public-api")),
+    "runtime-schema": Check(("python3", "eng/ci/checks.py", "runtime-schema"),
+                            ("jsonschema==4.23.0",)),
 }
 TYPES = {
     "prose": DocumentType(),
@@ -53,7 +58,8 @@ TYPES = {
     "manifest-reference": DocumentType(("manifest-links",)),
     "public-api": DocumentType(("public-api",)),
     "api-reference": DocumentType(("public-api",)),
-    "ci-tooling": DocumentType(("ci-self-test",), ("contract-index", "manifest", "public-api")),
+    "runtime-format-schema": DocumentType(("runtime-schema",)),
+    "ci-tooling": DocumentType(("ci-self-test",), ("contract-index", "manifest", "public-api", "runtime-format-schema")),
 }
 REGISTRATIONS = (
     Registration(("README.md", "AGENTS.md", "CURRENT-PHASE.md", "docs/*.md",
@@ -64,6 +70,8 @@ REGISTRATIONS = (
     Registration(("docs/mxc/manifests/*.json",), ("manifest",)),
     Registration(("schemas/source-manifest-v1.schema.json",), ("manifest-schema",)),
     Registration(("docs/mxc/api/public-api.json",), ("public-api",)),
+    Registration(("schemas/runtime-manifest-v1.schema.json", "schemas/expected-runtimes-v1.schema.json"),
+                 ("runtime-format-schema",)),
     Registration(("eng/ci/*.py", "eng/ci/requirements.txt", ".github/workflows/*.yml"), ("ci-tooling",)),
 )
 

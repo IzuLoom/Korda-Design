@@ -94,6 +94,12 @@ def manifest_schema(root):
     schema_check(root, "schemas/source-manifest-v1.schema.json", manifests(root))
 
 
+def runtime_schema(root):
+    # This repository owns the format, never a generated native runtime instance.
+    schema_check(root, "schemas/runtime-manifest-v1.schema.json", [])
+    schema_check(root, "schemas/expected-runtimes-v1.schema.json", [])
+
+
 def manifest_links(root):
     baseline = set()
     families = set()
@@ -146,7 +152,8 @@ def public_api(root):
 
 if __name__ == "__main__":
     checks = {"contract-schema": contract_schema, "contract-links": contract_links,
-              "manifest-schema": manifest_schema, "manifest-links": manifest_links, "public-api": public_api}
+              "manifest-schema": manifest_schema, "manifest-links": manifest_links,
+              "public-api": public_api, "runtime-schema": runtime_schema}
     try:
         require(len(sys.argv) == 2 and sys.argv[1] in checks, "Unknown check")
         for required in REQUIRED_DOCUMENTS:
