@@ -3,10 +3,14 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 
-# Bootstrap is deliberately empty. The task introducing a maintained catalog
-# MUST add its path here. Removing a whole catalog then fails, just like removing
-# one referenced row; absence cannot silently return the repository to bootstrap.
-REQUIRED_DOCUMENTS: tuple[str, ...] = ()
+# Catalogs introduced by the source audit remain required. Removing a whole
+# catalog must fail rather than silently return the repository to bootstrap.
+REQUIRED_DOCUMENTS: tuple[str, ...] = (
+    "docs/mxc/manifests/source-inventory.json",
+    "docs/mxc/manifests/native-abi.json",
+    "docs/mxc/manifests/api-coverage.json",
+    "docs/mxc/manifests/schema-coverage.json",
+)
 
 
 @dataclass(frozen=True)
