@@ -1,6 +1,6 @@
 # MXC-C02 — Native ABI, generated bindings, and library loading
 
-Revision: 1. Scope: Linux. Status: design candidate; acceptance is tied to the experiments in [FFM and AOT research](../research/ffm-aot.md), not to documentation CI. Contract revision, upstream package version, JSON schema version, and the future Maven release version are independent identities.
+Revision: 2. Scope: Linux. Status: design candidate; acceptance is tied to the experiments in [FFM and AOT research](../research/ffm-aot.md), not to documentation CI. Contract revision, upstream package version, JSON schema version, and the future Maven release version are independent identities.
 
 ## Inputs and authority
 
@@ -12,7 +12,7 @@ Upstream generates its .NET declarations with `csbindgen`; it does not commit a 
 
 ## Generation pipeline
 
-The selected pipeline is pinned `cbindgen` → C header → pinned OpenJDK `jextract` → internal Java FFM declarations. `cbindgen` 0.29.4 and the official `25-jextract+2-4` Linux distribution are the research tool versions. They are build tools and are not consumer dependencies. All generated files belong in the future product's `target/generated-sources` and `target/generated-native` directories; they are not stored in Design or Plan.
+The selected pipeline is pinned `cbindgen` → C header → pinned OpenJDK `jextract` → internal Java FFM declarations. `cbindgen` 0.29.4 and the official `25-jextract+2-4` Linux distribution are the research tool versions. They are build tools and are not consumer dependencies. Generated Java bindings belong in `modules/korda-mxc/target/generated-sources/mxc-ffi/`; headers and ABI generation intermediates belong in `target/generated-native/mxc-ffi/`. Schema codecs use their separate `target/generated-sources/mxc-schema/` tree and runtime trust constants use `target/generated-sources/runtime/`. These are future product build outputs, never files stored in Design or Plan.
 
 The generator owner implements these steps in `eng/generate/` in the future product:
 
@@ -85,6 +85,13 @@ Request and per-stream buffers normally use confined arenas allocated on the thr
 The high-level Linux process implementation uses `mxc_sandbox_take_native_stdio`, not the opaque stream writer, as its default IO transport. The transfer is exclusive: after successful adoption, no opaque `take_stdin`/`take_stdout`/`take_stderr` path may also own those endpoints. Validate each transferred value as either `-1` or an fd in `0..Integer.MAX_VALUE`. A transfer/adoption failure closes every already-transferred endpoint exactly once. The upstream implementation returns owned raw fds and initializes absent values to `-1`; see [streaming.rs](https://github.com/microsoft/mxc/blob/c66201839d63cae2239db5e92f1f1d6076cf5181/src/ffi/mxc_ffi/src/streaming.rs).
 
 Opaque stream functions remain generated and covered by the ABI manifest. Their existence does not make a blocking `mxc_stream_write` interruptible. The fd path permits bounded polling and owner-driven shutdown without concurrently freeing a native stream pointer. MXC-C03 defines the public stream, queue, deadline, and process state machines.
+
+In PTY mode these transferred fds are ordinary bridge pipes, not the PTY master.
+The engine adds two bridge threads. The IO owner treats pipe `EIO` as an error;
+terminal EIO handling happens inside Rust. Before normal PTY `wait` or handle
+destruction, MXC-C03's output-drain barrier must complete or explicitly record
+incomplete output, because native bridge finalization silently cancels after a
+one-second grace period. Do not infer complete PTY output from spawn/exit status.
 
 The adapter has one dedicated platform IO owner per process. That owner creates its confined arena, sets `O_NONBLOCK` while preserving other fd flags, polls the active descriptors with an interval no greater than 20 ms, and performs all reads, writes, and endpoint closes. Native control calls use the separate serialized owner defined in MXC-C03. Java cancellation sets an owner-visible state; it does not close an fd concurrently with a native call or reuse an arena from another thread.
 
@@ -159,7 +166,7 @@ The ordinary application user and its same-UID code remain trusted. These permis
 
 ### One defining SDK class loader
 
-Revision 1 supports one defining class loader for the main SDK in a process. Applications with plugin class loaders must delegate the SDK classes to that shared parent definition. Multiple clients and Dev views using that same definition are supported. A separately defined copy fails `RUNTIME_MISMATCH`, even if its artifact version is equal; do not share native owners through foreign class definitions or rely on the VM to reject a duplicate FFM lookup.
+This revision supports one defining class loader for the main SDK in a process. Applications with plugin class loaders must delegate the SDK classes to that shared parent definition. Multiple clients and Dev views using that same definition are supported. A separately defined copy fails `RUNTIME_MISMATCH`, even if its artifact version is equal; do not share native owners through foreign class definitions or rely on the VM to reject a duplicate FFM lookup.
 
 The loader creates a runtime-only random owner UUID per defining SDK class and uses the reserved key `io.github.izuloom.korda.mxc.loader.claim.v1` in `System.getProperties()`. Synchronize on that shared Properties object for read/check/install. Store only a string with exact format `v1:<ownerUUID>:<classifier>:<runtimeManifestSha256>`, using the UUID's standard lowercase textual representation. The approved manifest digest commits to the complete SDK/native/upstream/ABI identity. Absence permits one atomic claim; the same owner/cohort permits reuse; a different owner, different cohort, malformed encoding, or non-string pre-existing value fails before native load. Never store a Class, ClassLoader, callback, native pointer, or private object in the global Properties map.
 

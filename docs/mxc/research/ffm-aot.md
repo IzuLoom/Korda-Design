@@ -115,7 +115,7 @@ Use a fresh scratch directory outside both documentation repositories. Set `MXC_
 ```bash
 git clone https://github.com/microsoft/mxc "$MXC_SOURCE"
 git -C "$MXC_SOURCE" checkout --detach c66201839d63cae2239db5e92f1f1d6076cf5181
-cargo +1.93.0 build --manifest-path "$MXC_SOURCE/Cargo.toml" --locked -p mxc_ffi --lib
+cargo +1.93.0 build --manifest-path "$MXC_SOURCE/src/Cargo.toml" --locked -p mxc_ffi --lib
 "$JAVA_TOOLCHAIN/bin/java" --version
 "$JAVA_TOOLCHAIN/bin/native-image" --version
 "$JEXTRACT_TOOLCHAIN/bin/jextract" --version

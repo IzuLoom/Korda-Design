@@ -54,6 +54,12 @@ directory. A zero-check prose change installs nothing.
 - Runtime format Schemas: standalone draft-2020-12 metaschema validation of the
   runtime manifest and main-SDK trust audit catalog grammars. No generated runtime instance or native
   archive belongs in this repository; this check does not inspect a product JAR.
+- Source-to-Java coverage: the public API and coverage-link Schemas, exact source
+  ID sets, matching upstream pin, declaring types, counts, dispositions and both
+  directions of source/symbol references. Actual referenced source catalogs
+  select this check when changed or removed. Plan separately verifies task/gate
+  existence against the complete merged Design commit; document CI never
+  downloads another repository to approximate that pin.
 - CI self-tests: real temporary Git repositories exercise PR divergence, merges,
   multi-commit pushes, shallow clones, deletes, renames, dependency changes,
   additive types, deduplication, invalid data, and event target guards.
@@ -65,3 +71,8 @@ The task that first introduces it MUST add the path to `REQUIRED_DOCUMENTS` in
 the registry. Deleting a whole required catalog, including all four manifests at
 once, cannot silently restore bootstrap behavior. This transition has explicit
 real-Git negative tests.
+
+`coverage.py` is a narrow formal-record checker, not a product generator or API
+compiler. Its tests use small documents in real temporary Git repositories;
+missing rows, stale reverse links, wrong revisions, invalid Schemas, deletion,
+renames and multi-input check deduplication must fail/select exactly as specified.
