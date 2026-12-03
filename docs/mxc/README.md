@@ -40,8 +40,10 @@ document checks pass; [current phase](../../CURRENT-PHASE.md) preserves open gat
   and [native experiments](research/native-experiment-record.md).
 - [FFM and Native Image research](research/ffm-aot.md) and
   [Maven/JPMS/packaged consumer evidence](research/maven-ecosystem.md).
-- [Exact static Schema validation mechanism](research/schema-validation.md).
+- [Exact static Schema validation mechanism](research/schema-validation.md) and
+  [deterministic historical corpus recipe](research/schema-corpus-recipe.md).
 - [PTY bridge draining and finalization](research/pty-bridge-drain.md).
+- [Recorded environment gates and resumption conditions](research/environment-gates.md).
 
 ## Public API, decisions and independent review
 
@@ -55,7 +57,8 @@ document checks pass; [current phase](../../CURRENT-PHASE.md) preserves open gat
 - [Foundation review](reviews/foundation-review.md),
   [source review](reviews/upstream-review.md),
   [FFM/distribution review](reviews/ffm-distribution-review.md) and
-  [architecture/API/security review](reviews/architecture-review.md).
+  [architecture/API/security review](reviews/architecture-review.md), and
+  [continuation consistency/recovery review](reviews/continuation-review.md).
 
 ## Delivery rule
 

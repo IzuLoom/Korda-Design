@@ -2,8 +2,8 @@
 
 **Batch:** Korda-Mxc-01
 
-**State:** detailed design candidate; required Linux research acceptance remains
-blocked on host capabilities
+**State:** detailed design candidate; environment-dependent Linux execution
+gates recorded for later validation
 
 **Product implementation authorized:** false
 
@@ -65,6 +65,14 @@ floor, full future SDK runtime scenarios and product benchmarks remain
 unaccepted. These experiments ran on Debian 13/glibc 2.41 x86_64 and do not prove
 the other lanes or production readiness. Research must not be labeled fully
 accepted while a required research gate remains blocked.
+
+The current continuation instruction treats local sandbox permissions and
+unavailable host profiles as record-and-defer limitations. The
+[environment gate record](docs/mxc/research/environment-gates.md) fixes each
+observed blocker, unchanged acceptance obligation and actual resumption condition.
+Do not repeat an unchanged denied experiment or stop unrelated design/plan/CI
+work for that reason. This disposition grants no additional implementation,
+publication, host-configuration or remote-provisioning authority.
 
 The planned classifiers are GNU/Linux x86_64 and AArch64, with the fixed Ubuntu
 24.04/glibc 2.39/OpenSSL 3 target floor. Exact dependency inspection and matching

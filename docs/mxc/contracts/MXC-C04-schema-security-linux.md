@@ -1,6 +1,10 @@
 # MXC-C04 — Exact Schema mapping and Linux security
 
-Revision: 1. Status: candidate. Product implementation is not authorized.
+Revision: 2. Status: candidate. Product implementation is not authorized.
+
+Revision 2 clarifies the distinct complete-document budgets already recorded in
+the public API catalog. Public signatures and the accepted source schemas are
+unchanged; request construction does not acquire the larger generic-JSON budget.
 
 ## Source authority and version registry
 
@@ -70,14 +74,25 @@ typed documents, while supplied exact JSON retains its original valid text.
 
 ### Parser and allocation limits
 
-Requests are limited to 1 MiB of encoded UTF-8. Native JSON envelopes are limited
-to 4 MiB before parsing, nesting depth to 64, each decoded string to 1 MiB of
-UTF-8 bytes and each numeric
-lexeme to 1,024 characters. Apply the same limits to typed serialization,
-`ExactRequest.of` and `JsonValue.parse`; impose the envelope-specific total limit
-when reading native diagnostics. These are explicit SDK resource limits and
-construction failures, not undocumented truncation. Check a length before
-allocating a proportional buffer and check cumulative size during writing.
+The complete-document budget depends on the entry point. MiB means 1,048,576
+bytes; all totals count the complete encoded UTF-8 document, including syntax,
+escaping and supplied whitespace.
+
+| Entry point | Maximum complete document | Required application |
+| --- | ---: | --- |
+| Typed native request serialization | 1,048,576 bytes | Count the final request, including embedded annotation/extension values. |
+| `ExactRequest.of` | 1,048,576 bytes | Check the original supplied text before parsing; retain that exact text only after successful validation. |
+| Generic `JsonValue.parse` | 4,194,304 bytes | Parse one generic value; this does not authorize a request of the same size. |
+| Native JSON result/diagnostic envelope | 4,194,304 bytes | Enforce the total bound before parsing the native envelope. |
+
+All four paths share a nesting limit of 64 containers, a maximum of 1,048,576
+UTF-8 bytes per decoded string and a maximum of 1,024 characters per numeric
+lexeme. If a previously parsed or constructed `JsonValue` is embedded in a
+request, typed request serialization MUST apply the 1 MiB aggregate request
+budget again. Successful standalone parsing never waives that smaller limit.
+These are explicit SDK resource limits and construction failures, not
+undocumented truncation. Check a length before allocating a proportional buffer
+and check cumulative size during writing.
 The total bound limits aggregate array/object entries as well. Configure the
 Jackson token-length bound as an initial allocation guard and separately count
 the exact UTF-8 bytes without silently treating UTF-16 code units as bytes.
