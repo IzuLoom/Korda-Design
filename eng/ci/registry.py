@@ -1,0 +1,92 @@
+"""Additive document types, checks and real references; Python owns routing."""
+from dataclasses import dataclass
+import json
+from pathlib import Path
+
+# Bootstrap is deliberately empty. The task introducing a maintained catalog
+# MUST add its path here. Removing a whole catalog then fails, just like removing
+# one referenced row; absence cannot silently return the repository to bootstrap.
+REQUIRED_DOCUMENTS: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Check:
+    command: tuple[str, ...]
+    requirements: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class DocumentType:
+    checks: tuple[str, ...] = ()
+    affects: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Registration:
+    paths: tuple[str, ...]
+    types: tuple[str, ...]
+
+
+CHECKS = {
+    "ci-self-test": Check(("python3", "-m", "unittest", "discover", "-s", "eng/ci/tests", "-v"),
+                         ("jsonschema==4.23.0",)),
+    "contract-links": Check(("python3", "eng/ci/checks.py", "contract-links")),
+    "contract-schema": Check(("python3", "eng/ci/checks.py", "contract-schema"),
+                             ("jsonschema==4.23.0",)),
+    "manifest-links": Check(("python3", "eng/ci/checks.py", "manifest-links")),
+    "manifest-schema": Check(("python3", "eng/ci/checks.py", "manifest-schema"),
+                             ("jsonschema==4.23.0",)),
+    "public-api": Check(("python3", "eng/ci/checks.py", "public-api")),
+}
+TYPES = {
+    "prose": DocumentType(),
+    "repository-metadata": DocumentType(),
+    "contract-index": DocumentType(("contract-schema", "contract-links")),
+    "contract-reference": DocumentType(("contract-links",)),
+    "contract-schema": DocumentType((), ("contract-index",)),
+    "manifest": DocumentType(("manifest-schema", "manifest-links")),
+    "manifest-schema": DocumentType((), ("manifest",)),
+    "manifest-reference": DocumentType(("manifest-links",)),
+    "public-api": DocumentType(("public-api",)),
+    "api-reference": DocumentType(("public-api",)),
+    "ci-tooling": DocumentType(("ci-self-test",), ("contract-index", "manifest", "public-api")),
+}
+REGISTRATIONS = (
+    Registration(("README.md", "AGENTS.md", "CURRENT-PHASE.md", "docs/*.md",
+                  "templates/*.md", "eng/ci/*.md"), ("prose",)),
+    Registration(("LICENSE", ".gitignore", ".gitattributes"), ("repository-metadata",)),
+    Registration(("docs/mxc/contracts/index.json",), ("contract-index",)),
+    Registration(("schemas/contract-index-v1.schema.json",), ("contract-schema",)),
+    Registration(("docs/mxc/manifests/*.json",), ("manifest",)),
+    Registration(("schemas/source-manifest-v1.schema.json",), ("manifest-schema",)),
+    Registration(("docs/mxc/api/public-api.json",), ("public-api",)),
+    Registration(("eng/ci/*.py", "eng/ci/requirements.txt", ".github/workflows/*.yml"), ("ci-tooling",)),
+)
+
+
+def reference_registrations(root: Path) -> tuple[Registration, ...]:
+    """Surviving consumers select validation when their referenced files change.
+
+    A malformed consumer is checked by its own structured type. No dispatcher or
+    workflow changes are required when another consumer type is registered here.
+    """
+    rows = []
+    groups = [(root / "docs/mxc/contracts/index.json", "contracts", "spec_path", "contract-reference"),
+              (root / "docs/mxc/api/public-api.json", "symbols", "specification", "api-reference")]
+    groups.extend((p, "entries", "specification", "manifest-reference")
+                  for p in (root / "docs/mxc/manifests").glob("*.json"))
+    for path, collection, field, kind in groups:
+        if not path.is_file():
+            continue
+        try:
+            data = json.loads(path.read_text())
+            targets = tuple(sorted({row[field] for row in data.get(collection, [])
+                                    if isinstance(row, dict) and isinstance(row.get(field), str)}))
+        except (ValueError, TypeError, AttributeError):
+            continue
+        if targets:
+            rows.append(Registration(targets, (kind,)))
+    return tuple(rows)
+
+
+REGISTRATIONS += reference_registrations(Path(__file__).resolve().parents[2])
