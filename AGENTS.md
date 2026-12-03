@@ -65,6 +65,14 @@ capabilities honestly. Changes to API, ownership, concurrency, security, or ABI
 require affected contracts and coverage entries to be reviewed together.
 Do not silently weaken isolation or fall back to unsandboxed execution.
 
+Under the current continuation instruction, record local sandbox permission and
+missing-host prerequisites once, retain the affected result as blocked or not
+run, and continue independent work. Do not repeatedly retry an unchanged denial,
+request broader privileges or provision another host just to close that gate.
+Resume only when an authorized environment with the required capabilities is
+actually available. The [environment gate record](docs/mxc/research/environment-gates.md)
+identifies the evidence, resumption conditions and unchanged acceptance duties.
+
 After a Design batch is merged, synchronize Plan's full Design commit pin,
 affected tasks and the unique handoff at
 `ledger/evidence/batches/Korda-Mxc-01/handoff.md`. Formal deliverables must be

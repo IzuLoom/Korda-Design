@@ -194,7 +194,7 @@ Closed immutable JSON value algebra for annotation and extension payloads.
 
 | Public member | Required behavior |
 | --- | --- |
-| `public static JsonValue parse(String json)` | Parses one complete value. Rejects duplicate object keys, malformed UTF-16/JSON, trailing data, unsupported numeric syntax or budget excess with IllegalArgumentException. Limits are 64 nested containers, 1048576 UTF-8 bytes per string and 1024 characters per number token; escaped NUL remains valid JSON data. |
+| `public static JsonValue parse(String json)` | Parses one complete value. Rejects duplicate object keys, malformed UTF-16/JSON, trailing data, unsupported numeric syntax or budget excess with IllegalArgumentException. The complete input is limited to 4194304 UTF-8 bytes, with at most 64 nested containers, 1048576 UTF-8 bytes per string and 1024 characters per number token; escaped NUL remains valid JSON data. Embedding the value in a native request reapplies the separate 1048576-byte aggregate request limit. |
 | `public String toJson()` | Returns deterministic compact JSON with preserved object insertion order and valid escaping; no arbitrary object reflection is involved. |
 
 ### io.github.izuloom.korda.mxc.config.JsonValue.NullValue

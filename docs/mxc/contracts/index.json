@@ -59,7 +59,7 @@
     },
     {
       "id": "MXC-C04",
-      "version": 1,
+      "version": 2,
       "title": "Exact Schema mapping and Linux security",
       "status": "candidate",
       "evidence": [
@@ -99,7 +99,7 @@
         },
         {
           "id": "MXC-C04",
-          "version": 1
+          "version": 2
         }
       ]
     },
@@ -151,7 +151,7 @@
         },
         {
           "id": "MXC-C04",
-          "version": 1
+          "version": 2
         },
         {
           "id": "MXC-C05",
