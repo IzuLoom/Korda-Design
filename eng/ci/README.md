@@ -51,6 +51,9 @@ directory. A zero-check prose change installs nothing.
   during research; document CI does not pretend to repeat that audit.
 - Public API catalog: complete signature/Javadoc/policy references and unique
   declaration identities. Actual Java/Kotlin compilation is a separate gate.
+- Runtime format Schemas: standalone draft-2020-12 metaschema validation of the
+  runtime manifest and main-SDK trust audit catalog grammars. No generated runtime instance or native
+  archive belongs in this repository; this check does not inspect a product JAR.
 - CI self-tests: real temporary Git repositories exercise PR divergence, merges,
   multi-commit pushes, shallow clones, deletes, renames, dependency changes,
   additive types, deduplication, invalid data, and event target guards.
