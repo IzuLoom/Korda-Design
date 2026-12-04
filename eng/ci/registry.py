@@ -82,7 +82,8 @@ REGISTRATIONS = (
     Registration(("docs/mxc/api/coverage-links.json",), ("api-coverage",)),
     Registration(("schemas/public-api-v1.schema.json", "schemas/api-coverage-links-v1.schema.json"),
                  ("api-coverage-schema",)),
-    Registration(("eng/ci/*.py", "eng/ci/requirements.txt", ".github/workflows/*.yml"), ("ci-tooling",)),
+    Registration(("eng/ci/*.py", "eng/ci/requirements.txt", "eng/ci/merge-ruleset.json",
+                  ".github/workflows/*.yml"), ("ci-tooling",)),
 )
 
 
