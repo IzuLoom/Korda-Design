@@ -86,8 +86,7 @@ setup. The explicitly executed upstream real echo test failed similarly. This is
 or used an unsandboxed fallback to obtain a passing result.
 
 Positive Bubblewrap filesystem/network/IO/PTY behavior requires a provisioned
-Linux host. Positive LXC, AArch64 execution, the Ubuntu 24.04/glibc 2.39 release
-floor, full future SDK runtime scenarios and product benchmarks remain
+Linux host. Positive LXC, AArch64 execution, full future SDK runtime scenarios and product benchmarks remain
 unaccepted. These experiments ran on Debian 13/glibc 2.41 x86_64 and do not prove
 the other lanes or production readiness. Research must not be labeled fully
 accepted while a required research gate remains blocked.
@@ -100,9 +99,10 @@ Do not repeat an unchanged denied experiment or stop unrelated design/plan/CI
 work for that reason. This disposition grants no additional implementation,
 publication, host-configuration or remote-provisioning authority.
 
-The planned internal runtime targets are GNU/Linux x86_64 and AArch64, with the fixed Ubuntu
-24.04/glibc 2.39/OpenSSL 3 target floor. Exact dependency inspection and matching
-host execution are mandatory before any future release. Implementation tasks
+The internal runtime targets are GNU/Linux x86_64 and AArch64. The user clarified
+on 2026-12-04 that Ubuntu is an example and any compatible Linux host is eligible.
+C06 revision 4 and C07 revision 3 remove the distribution-name/minimum-image
+gate. Exact dependency inspection and matching-CPU execution remain mandatory. Implementation tasks
 remain `planned_candidate` and do not acquire authorization from research results.
 
 The canonical, continuously maintained progress and next-action record belongs in

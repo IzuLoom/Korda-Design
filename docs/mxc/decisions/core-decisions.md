@@ -20,7 +20,7 @@ engine is MXC v1.1.0 at `c66201839d63cae2239db5e92f1f1d6076cf5181`.
 | D12 | One product GAV `io.github.izuloom.korda:mxc`, with all native runtimes selected internally | Matches the existing parent-free `modules/mxc` publication and one-dependency requirement; Stable/Dev packages and Linux resource bundles share one JAR/JPMS module; no runtime resolver or extra product dependencies | C01/C02/C05/C06; [actual publication and amended packaging evidence](../research/single-artifact-distribution.md); earlier classified/BOM experiments are historical |
 | D13 | Explicit Linux scope guard and UI refusal | Linux source can route W365 remotely, and local UI is accepted but ignored; forwarding would exceed scope or imply unenforced security | C04; pinned dispatcher/model source and independent review |
 | D14 | Python dependency-aware scheduling with separate document/product gates | YAML path logic duplicates local behavior; all-product checks on prose waste work; valid documents do not establish native security | C07; real temporary-Git tests in both repositories |
-| D15 | Planned GNU/Linux x86_64/AArch64 and Ubuntu 24.04 floor | One Debian x64 build cannot establish all Linux/libc/CPU variants; every bundled target and floor needs genuine execution | C06/C07; explicitly open host/CPU/floor acceptance |
+| D15 | Linux x86_64/AArch64 acceptance on any compatible Linux distribution | User clarification on 2026-12-04 makes Ubuntu an example; actual ELF/libc/backend prerequisites and matching CPU execution remain explicit | C06 revision 4/C07 revision 3; no distribution-name or additional minimum-image gate |
 
 Official Java/GraalVM/Maven documentation and exact source comparisons are linked
 from the individual contracts and research records. Standard generators,
@@ -31,7 +31,7 @@ dependency-aware engineering rules.
 ## Remaining limits are concrete gates
 
 This host's NETLINK_ROUTE restriction prevents successful default isolated
-Bubblewrap execution. LXC, AArch64, the release-floor host, future SDK stress and
+Bubblewrap execution. LXC, AArch64, future SDK stress and
 security tests, and meaningful benchmarks remain open. Their environments,
 commands and assertions are fixed by C07 and Plan. A weaker request, mock,
 source observation or compilation result cannot fill missing execution evidence.

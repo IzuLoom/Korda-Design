@@ -21,6 +21,15 @@ weaken isolation or select another native engine. Plan owns implementation
 status and the sole handoff; this document owns the research limitation and its
 evidence boundary.
 
+## Linux host clarification (2026-12-04)
+
+The user clarified that Ubuntu is an example and Linux is the required platform.
+C06 revision 4 and C07 revision 3 supersede the earlier distribution-floor
+requirement. Debian/glibc 2.41 is an eligible Linux execution host; its actual
+versions remain evidence context. E04 below is historical and is no longer an
+independent required gate. Actual binary dependency checks, matching CPUs and
+backend capability tests remain required.
+
 ## Outstanding environment-dependent evidence
 
 | Gate | Actual observation or missing condition | Current disposition | Exact resumption condition and required evidence |
@@ -28,7 +37,7 @@ evidence boundary.
 | E01 — Bubblewrap positive execution | The explicitly executed upstream real echo failed; the real C ABI diagnostic returned API status 0 but launcher exit 1 because `NETLINK_ROUTE` socket creation was forbidden. | Observed execution failure caused by the host; successful isolation/security/IO/PTY remain unverified. | A local Linux host with the unchanged default user/network-namespace prerequisites. Run the exact real-echo and diagnostic recipe in the native record, then C07's paired allow/deny and real IO/PTY cases on JVM/AOT. |
 | E02 — LXC profiles | Dispatch/error tests ran; no suitable positive LXC host profile was exercised. | `not_run` for real unprivileged no-network and privileged network profiles, lifecycle, streams/PTY and teardown. | An authorized local host with the explicit C04/LXC prerequisites and independently identified profiles. Preserve the documented root/init, DHCP, IPv6, inherited-stdio and generic-phase limits. |
 | E03 — Matching AArch64 execution | The research execution evidence is x86_64; no matching AArch64 machine was available. | `not_run` for that CPU's native layout/runtime and JVM/AOT execution. | A matching AArch64 Linux host. Build the fixed source/cohort, verify layouts/exports and execute the packaged JVM and Native Image mechanisms. A cross-build or emulated guest does not satisfy the matching-CPU gate. |
-| E04 — Minimum distribution floor | The existing Debian/glibc 2.41 execution is newer than the selected Ubuntu 24.04/glibc 2.39/OpenSSL 3 floor. | `not_run` for both CPU lanes at the release floor. | The actual selected baseline on each required CPU. Inspect ELF dependencies and execute the fixed-source packaged JVM/AOT mechanisms there; no inference from the newer host. |
+| E04 — Historical minimum distribution floor | Earlier research selected Ubuntu 24.04/glibc 2.39; the user clarified this was an example. | Superseded as an acceptance gate by C06 revision 4/C07 revision 3. | Record actual Linux host and ELF/libc dependencies; execute on matching CPUs. No extra Ubuntu or minimum-image run is required. |
 | E05 — Genuine sandbox resource/performance baseline | Successful strict launches are a prerequisite and E01/E02 are unresolved here. | No accepted sandbox throughput, latency or resource measurements. | Usable genuine backends under identical policies. Apply C07's fixed correctness-first workloads and separate observation latency from physical cleanup. Full SDK measurements also require authorized product implementation. |
 
 The inspected local VM alternative stopped before boot because its emulator,

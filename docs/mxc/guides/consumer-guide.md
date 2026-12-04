@@ -22,10 +22,11 @@ engine is MXC v1.1.0, commit
 `c66201839d63cae2239db5e92f1f1d6076cf5181`. That engine version is distinct from
 the future Maven SDK version and the request's JSON contract version.
 
-The initial distribution targets GNU/Linux x86_64 and AArch64, with Ubuntu 24.04
-LTS, glibc 2.39 and OpenSSL 3 as the planned release baseline. The minimum-image,
-AArch64 and successful sandbox execution gates remain mandatory and unfulfilled
-by the current host's research results. Other operating systems, musl and remote
+The initial distribution targets GNU/Linux x86_64 and AArch64. Ubuntu 24.04 is
+an example host; Linux acceptance is not tied to a distribution name. Each native
+manifest records its measured ELF/libc requirements, and the runtime checks the
+actual host. Matching AArch64 and successful sandbox execution remain mandatory
+and are not established by x86_64 research mechanisms. Other operating systems, musl and remote
 Windows execution are outside this release design. See
 [the distribution contract](../contracts/MXC-C06-maven-distribution.md) and
 [the Linux security contract](../contracts/MXC-C04-schema-security-linux.md).
@@ -697,5 +698,5 @@ are recorded in the research documents. The current host's strict Bubblewrap
 attempt fails while creating a `NETLINK_ROUTE` socket. A returned child handle
 followed by exit code 1 is preserved as that failure; it does not establish a
 successful isolated workload. Full successful Linux security/IO/PTY/LXC cases,
-both CPU architectures and the minimum distribution image remain explicit
+both CPU architectures and actual binary compatibility remain explicit
 product acceptance gates. No example or document check replaces them.
