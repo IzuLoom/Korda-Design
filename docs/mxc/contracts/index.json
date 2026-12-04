@@ -78,7 +78,7 @@
     },
     {
       "id": "MXC-C05",
-      "version": 3,
+      "version": 4,
       "title": "GraalVM Native Image and automatic FFM configuration",
       "status": "candidate",
       "evidence": [
@@ -122,7 +122,7 @@
         },
         {
           "id": "MXC-C05",
-          "version": 3
+          "version": 4
         }
       ]
     },
@@ -155,7 +155,7 @@
         },
         {
           "id": "MXC-C05",
-          "version": 3
+          "version": 4
         },
         {
           "id": "MXC-C06",

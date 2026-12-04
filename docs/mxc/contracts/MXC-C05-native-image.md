@@ -1,6 +1,6 @@
 # MXC-C05 — GraalVM Native Image and automatic FFM configuration
 
-Revision: 3. Scope: Linux. Status: design candidate with executable mechanism and real-MXC ABI evidence; the complete product matrix remains a separate acceptance gate. Contract revision is independent of the future SDK release version.
+Revision: 4. Scope: Linux. Status: design candidate with executable mechanism and real-MXC ABI evidence; the complete product matrix remains a separate acceptance gate. Contract revision is independent of the future SDK release version.
 
 ## Runtime architecture
 
@@ -88,14 +88,46 @@ all-resources mechanism. Future target-only image pruning would be a separately
 verified optimization, not a missing implementation decision or an acceptance
 requirement for this revision.
 
-Omit a hardcoded module qualifier from the common resource entries so the same
-metadata works when the SDK is on either classpath or module path. Access the
-resources through the defining SDK class/module and preserve that identity in
-JPMS tests. Native Image resources are streams, not filesystem paths: the loader
-validates and extracts the selected bytes using MXC-C02 before an absolute-path
-FFM lookup. Applications that deliberately shade/repackage must retain this
-metadata and resource inventory and their applicable notices; the SDK itself
-uses ordinary JAR packaging without shading.
+Generate **two entries for every exact resource path**: one without a module
+field for classpath consumption, and one naming `io.github.izuloom.korda.mxc`
+for JPMS consumption. For example:
+
+```json
+{
+  "resources": [
+    {"glob": "META-INF/korda-mxc/linux-x86_64/runtime.json"},
+    {"module": "io.github.izuloom.korda.mxc", "glob": "META-INF/korda-mxc/linux-x86_64/runtime.json"}
+  ]
+}
+```
+
+Apply that pair to every inventoried manifest, native library, helper and notice,
+including both supported runtime families and the audit/distribution resources.
+Deduplicate by `(module-or-unnamed, resource-path)`, never resource path alone.
+Both entries live in the same product-owned metadata file; applications do not
+choose configuration, add a resource JAR or declare another dependency. An
+unmatched named-module entry does not require that module to exist in classpath
+mode. This is separate from the mode-specific native-access argument, where an
+unknown named module is an error. The fixed
+[ResourcesFeature registry and scanner](https://github.com/oracle/graal/blob/db58d6521e3030e12eb3a26bfb1a92f0123c6de9/substratevm/src/com.oracle.svm.hosted/src/com/oracle/svm/hosted/ResourcesFeature.java)
+match resource globs by actual module without requiring an unmatched module.
+
+Revision 3's unqualified-only rule was incorrect. In the fixed GraalVM build,
+[GlobUtils.transformToTriePath](https://github.com/oracle/graal/blob/db58d6521e3030e12eb3a26bfb1a92f0123c6de9/substratevm/src/com.oracle.svm.util/src/com/oracle/svm/util/GlobUtils.java)
+assigns an absent module to `ALL_UNNAMED`; it does not mean all modules. The
+[E-SINGLE-02 experiment](../research/single-artifact-jvm-aot.md) records the
+resulting named-module image that compiled but failed at runtime for its missing
+manifest, and the paired-registration correction. Preserve this negative case
+as a regression: compile and run both modes from the same candidate JAR, and
+assert defining-module resource access plus verified native extraction in each.
+A green image build alone cannot accept this mechanism.
+
+Access resources through the defining SDK class/module and preserve that
+identity in JPMS tests. Native Image resources are streams, not filesystem paths:
+the loader validates and extracts the selected bytes using MXC-C02 before an
+absolute-path FFM lookup. Applications that deliberately shade/repackage must
+retain this metadata and resource inventory and their applicable notices; the
+SDK itself uses ordinary JAR packaging without shading.
 
 The JSON codec uses exact versioned model mappings and generated/static serialization entry points. It must not select classes by untrusted type names or perform runtime schema compilation. Verify all stable and Dev schema variants, optional/null distinctions, unsigned range handling, Unicode, unknown output enum values, and structured errors in the native executable. A successful trivial serialization example is not full schema coverage.
 

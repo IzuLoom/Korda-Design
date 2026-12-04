@@ -19,6 +19,9 @@ includes both bundled Linux targets, with only the detected runtime extracted
 and loaded. The historical probes below are unchanged evidence, not newly run
 single-JAR product tests. See [the distribution audit](single-artifact-distribution.md)
 for the current repository/Hello publication and revised packaging boundary.
+The later [E-SINGLE-02 record](single-artifact-jvm-aot.md) owns the new Java 25
+cold-cache Maven and real-MXC single-JAR JVM/Native Image observations. It does
+not relabel the earlier generator, IO, callback or layout experiments below.
 
 
 ## Primary evidence and compared mechanisms

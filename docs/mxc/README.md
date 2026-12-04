@@ -41,6 +41,7 @@ document checks pass; [current phase](../../CURRENT-PHASE.md) preserves open gat
 - [FFM and Native Image research](research/ffm-aot.md) and
   [Maven/JPMS/packaged consumer evidence](research/maven-ecosystem.md).
 - [Single-artifact distribution and actual publication audit](research/single-artifact-distribution.md).
+- [Java 25 cold-cache retry and real-native single-JAR JVM/AOT](research/single-artifact-jvm-aot.md).
 - [Exact static Schema validation mechanism](research/schema-validation.md) and
   [deterministic historical corpus recipe](research/schema-corpus-recipe.md).
 - [PTY bridge draining and finalization](research/pty-bridge-drain.md).

@@ -283,10 +283,14 @@ library or implement the product loader.
 Maven **3.10.2** was downloaded from its official Central distribution and its ZIP
 matched the existing product wrapper's SHA-256
 `7d69999d218e025cf1c14691ba748a09706e47999bd505009403cef9d757c2df`.
-The attempted isolated producer build failed with `Temporary failure in name
-resolution` for Maven Central. No retry, security-policy change or fabricated
-successful Maven consumer result was substituted. The independently successful
-HTTP readback above does not turn the failed JVM resolver into a pass.
+At the E-SINGLE-01 stage, the isolated producer build failed with `Temporary
+failure in name resolution` for Maven Central and was not retried. The separate
+HTTP readback did not turn that failed JVM resolver into a pass. The later
+user-requested retry is recorded as [E-SINGLE-02](single-artifact-jvm-aot.md):
+explicit per-invocation Maven proxy settings and the existing system Java trust
+store resolve the environment problem while preserving TLS verification. Its
+new cold-cache, real-native and executable results retain their own scope; the
+historical E-SINGLE-01 outcome above is unchanged.
 
 The exact record shape came from `public-api.json`:
 
@@ -419,12 +423,15 @@ require failure for that missing resource. Compile a separate consumer method
 require a missing-symbol compilation error. These synthetic resources are never
 substituted for real architecture or native acceptance.
 
-To retry the separately blocked Maven lane on a provisioned host, create a
+The following is the historical E-SINGLE-01 reconstruction recipe; use
+[E-SINGLE-02](single-artifact-jvm-aot.md) for the actual Java 25 retry and native
+packaging continuation. To recreate the original Maven lane, create a
 parent-free `research.local:single-bundle:1.0` producer POM with compiler release
 21, the JSpecify 1.0.0 compile dependency and pinned Resources 3.5.0, Compiler
 3.16.0, Surefire 3.6.1 and JAR 3.5.1 plugins. Run Maven 3.10.2 `package` with an
 empty task-local `-Dmaven.repo.local`. Then place its main JAR and POM in a local
 file repository and build an unrelated consumer with exactly that one direct
 fixture dependency and another empty local repository. Verify the real resolved
-transitive dependency graph. This final consumer step was not reached on the
-research host and is not recorded as passed.
+transitive dependency graph. This final consumer step was not reached during
+E-SINGLE-01. E-SINGLE-02 separately records the later successful cold-cache
+producer and independent consumer, without rewriting this earlier attempt.
