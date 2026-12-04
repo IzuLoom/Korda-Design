@@ -28,6 +28,11 @@ New types extend the registry, validators and tests instead of the dispatcher or
 workflow. CI infrastructure changes run all registered checks and real temporary-Git
 self-tests; ordinary changes run only their applicable checks.
 
+A final verification job always checks the document job's result, including when
+no content checks apply. Only success passes. Repository rules must require that
+PR-specific check before merge; push verification uses a separate name. Keep the
+rule active without bypasses and verify its actual remote configuration.
+
 ## Contract synchronization
 
 Pin source inputs by full commit and contract revision. Changes update affected

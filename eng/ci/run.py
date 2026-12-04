@@ -90,16 +90,17 @@ def event_bounds(root: Path) -> tuple[str, str, str]:
     payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     first_push = False
     if event == "pull_request":
-        if payload["pull_request"]["base"].get("ref") != "mxc":
-            raise ValueError("Document CI only accepts pull requests targeting mxc")
+        if not payload["pull_request"]["base"].get("ref"):
+            raise ValueError("Pull request has no base branch")
         base = payload["pull_request"]["base"]["sha"]
         head = payload["pull_request"]["head"]["sha"]
     elif event == "push":
-        if payload.get("ref") != "refs/heads/mxc":
-            raise ValueError("Document CI only accepts pushes to mxc")
+        ref = payload.get("ref", "")
+        if not ref.startswith("refs/heads/") or ref == "refs/heads/":
+            raise ValueError("Expected a branch push")
         base, head = payload["before"], payload["after"]
         if head == "0" * 40:
-            raise ValueError("Deleting the integration branch is outside this workflow")
+            raise ValueError("Deleting a branch is outside this workflow")
         if base == "0" * 40:
             # A first push has the empty tree as its real before state.
             base = empty_tree(root)

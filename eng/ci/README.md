@@ -10,19 +10,112 @@ python3 eng/ci/run.py --all --install-dependencies
 python3 eng/ci/run.py --event pull_request --base origin/mxc --head HEAD --list --json
 python3 eng/ci/run.py --event pull_request --base origin/mxc --head HEAD
 python3 eng/ci/run.py --event push --base BEFORE_SHA --head AFTER_SHA
+NEEDS='{"documents":{"result":"success"}}' python3 eng/ci/verification.py
 ```
 
 The selected `--head` must be checked out when executing checks. Actions passes
 its event implicitly: Python reads `GITHUB_EVENT_NAME` and `GITHUB_EVENT_PATH`.
 The workflow checks out the actual PR head or push after SHA, fetches two commits,
-then invokes the same runner. PR events must target `mxc`; push events must target
-`refs/heads/mxc`. Branch deletion is rejected. YAML has no path/type/check logic.
+then invokes the same runner. PRs can target any branch. Push events must name a branch.
+Tag pushes and branch deletions are excluded from validation. YAML has no path/type/check logic.
 
 PR selection compares the PR head with its merge-base against the actual base
 SHA. Push selection uses the event's before/after range, including every pushed
 commit. First pushes compare the empty tree. Missing shallow history is fetched
 in bounded increments. No historical acceptance commit is replayed. Remote PR
-mergeability and the merged `mxc` push are checked separately.
+mergeability and the post-merge branch push are checked separately.
+
+## Required verification and merge enforcement
+
+The unconditional `documents` job runs the selected checks sequentially through
+`run.py`; any failed command fails that job. A valid prose-only change still runs
+the selector successfully, with zero selected content checks. It does not skip
+the job.
+
+The dependent final job has `if: always()` and passes GitHub's `needs` result to
+`verification.py`. The verifier accepts only `documents.result == "success"`;
+missing, malformed, failed, cancelled, skipped or neutral results fail. Pull
+requests publish the exact check name `CI / Verification`; branch pushes
+publish `Branch verification`, so a push result cannot satisfy the PR gate.
+The workflow also handles PR base edits and has no path filter. A cancelled
+document job cannot produce a successful final check; the latest PR commit must
+have a passing gate before merge.
+
+This adapts [Korda's final verification job](https://github.com/IzuLoom/Korda/blob/e2887051fd9aa4bf1f2c2ae31f67d41ce84a9150/.github/workflows/ci.yml)
+and [verifier](https://github.com/IzuLoom/Korda/blob/e2887051fd9aa4bf1f2c2ae31f67d41ce84a9150/scripts/ci/verification.py)
+at that fixed source commit to one unconditional document runner. Its matrix
+inventory and separate security verdict logic are not needed here. Python still
+owns classification, dependencies, diff interpretation, execution and final-result
+validation. GitHub documents the dependency-failure behavior and use of `always()`
+in [`jobs.<job_id>.needs`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idneeds).
+The [`needs` context](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#needs-context)
+provides each direct dependency's result.
+The settings below follow [Korda's all-branches rule](https://github.com/IzuLoom/Korda/rules/28680676).
+
+The workflow produces a check; GitHub repository rules make it mandatory.
+Configure an active branch ruleset with these settings before treating the gate
+as merge enforcement:
+
+| Setting | Required value |
+| --- | --- |
+| Target | All branches (`~ALL`), no exclusions |
+| Enforcement | Active |
+| Bypass list | Empty |
+| Pull request | Required; no additional review-count requirement |
+| Required status context | `CI / Verification` |
+| Expected source | GitHub Actions, integration ID `15368` |
+| Require up-to-date branch | Disabled, matching the reference rule |
+| Exempt branch creation | Disabled |
+
+Read back the effective rule,
+confirm the exact check name and provider on the PR's latest head, and wait for
+success before merging. A pending, missing or failing required check must block
+the merge. Record actual rule, PR and run results in the canonical handoff;
+this setup specification alone is not proof that remote settings are active.
+See GitHub's [required-status-check behavior](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks)
+and [repository rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets).
+
+Merge queues are not enabled by this change. Supporting them later requires a
+tested `merge_group` event parser and workflow trigger together.
+
+### Apply and read back the rule
+
+`merge-ruleset.json` is the reviewable GitHub REST request for this rule. Its
+critical scope, provider, PR requirement and lack of bypasses are checked by the
+CI self-tests. Changing it selects all documentation checks. Committing the file
+does not configure GitHub; an administrator must apply it and read back the
+effective rules before merging under this mechanism.
+
+From this repository, first inspect existing rulesets:
+
+```bash
+CI_REPOSITORY=IzuLoom/Korda-Design
+gh api --paginate "repos/$CI_REPOSITORY/rulesets" --jq '.[] | {id, name, target, enforcement}'
+```
+
+Only if `Document CI merge gate` is absent, create it once:
+
+```bash
+gh api --method POST "repos/$CI_REPOSITORY/rulesets" --input eng/ci/merge-ruleset.json
+```
+
+Save the returned ID in the formal handoff. If the rule already exists, inspect
+that ID and its exact branch scope before changing it; do not create duplicates
+or overwrite a different rule. An intended update to this same rule uses `PUT`
+at `repos/$CI_REPOSITORY/rulesets/RULESET_ID` with the same input file.
+
+Read back the ruleset and its effective rules on individual branches:
+
+```bash
+gh api "repos/$CI_REPOSITORY/rulesets/RULESET_ID"
+gh api "repos/$CI_REPOSITORY/rules/branches/mxc"
+gh api "repos/$CI_REPOSITORY/rules/branches/main"
+```
+
+Replace `RULESET_ID` with the actual returned ID. Confirm the active rule matches
+the table above, then verify the latest PR head is blocked until its required
+check succeeds. If administration access is unavailable, record the blocker;
+passing workflow checks alone do not establish merge enforcement.
 
 ## Registration and dependency impact
 
@@ -63,6 +156,8 @@ directory. A zero-check prose change installs nothing.
 - CI self-tests: real temporary Git repositories exercise PR divergence, merges,
   multi-commit pushes, shallow clones, deletes, renames, dependency changes,
   additive types, deduplication, invalid data, and event target guards.
+  Final-gate subprocess tests reject unsuccessful, missing or malformed dependency
+  results, and route actual zero-check and failed-runner outcomes through the gate.
 
 Initial foundation increments may precede their maintained contract/API catalogs.
 The check prints that absence explicitly; it does not claim technical completion.
