@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/IzuLoom/Korda-Design/raw/mxc/schemas/runtime-manifest-v1.schema.json",
   "title": "Korda.Mxc native runtime manifest, format revision 1",
-  "description": "Maintained distribution format. Validating this schema does not validate any native binary or authorize publication.",
+  "description": "Unreleased candidate format for a runtime embedded in the single product JAR. runtimeId is an internal platform key, not a Maven classifier. Validating this schema does not validate any native binary or authorize publication.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,7 +10,7 @@
     "sdkVersion",
     "nativeVersion",
     "upstreamCommit",
-    "classifier",
+    "runtimeId",
     "targetTriple",
     "libc",
     "abiManifestSha256",
@@ -37,7 +37,7 @@
       "type": "string",
       "pattern": "^[0-9a-f]{40}$"
     },
-    "classifier": {
+    "runtimeId": {
       "enum": [
         "linux-x86_64",
         "linux-aarch64"
@@ -233,7 +233,7 @@
     {
       "if": {
         "properties": {
-          "classifier": {
+          "runtimeId": {
             "const": "linux-x86_64"
           }
         }
@@ -249,7 +249,7 @@
     {
       "if": {
         "properties": {
-          "classifier": {
+          "runtimeId": {
             "const": "linux-aarch64"
           }
         }

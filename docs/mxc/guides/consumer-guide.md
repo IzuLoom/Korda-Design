@@ -2,12 +2,17 @@
 
 ## Status and supported direction
 
-This guide specifies the **future SDK**. Its public API has been designed and
-compiled in independent Java 25 and Kotlin 2.5.0 declaration consumers; the
-production SDK and Maven coordinates have not been implemented or published by
-this research. Replace the version placeholder below only with a subsequently
-accepted release. The examples are compile-checked usage specifications, not
-claims that a complete product or isolated workload has already run.
+This guide specifies the **future complete SDK**. The coordinate
+`io.github.izuloom.korda:mxc` already has an immutable Hello-only `0.1.0` release;
+that artifact does not provide the native SDK below. The first complete SDK is
+planned as `0.2.0`, pending implementation, acceptance and separate publication
+authorization. Keep the version placeholder below until such a release exists.
+
+Earlier Java 25/Kotlin consumers compiled the unreleased API draft with two
+modules. The current single-module distribution and `RuntimeInfo.runtimeId()`
+change supersede that layout; the [compilation record](../api/consumer-compilation.md)
+separates historical evidence from current acceptance. These are usage
+specifications, not a claim that complete SDK isolation has already passed.
 
 Korda.Mxc embeds Microsoft's Rust MXC engine through the Java FFM API. Ordinary
 JVM execution and GraalVM Native Image use the same public Java API. Application
@@ -25,22 +30,12 @@ Windows execution are outside this release design. See
 [the distribution contract](../contracts/MXC-C06-maven-distribution.md) and
 [the Linux security contract](../contracts/MXC-C04-schema-security-linux.md).
 
-## Maven dependencies and runtime selection
+## One Maven dependency and automatic runtime selection
 
-The product has **four Maven modules**. This does not mean it requires Maven 4;
-the selected build baseline is Maven 3.10.2 with Java release 25.
-
-| Artifact under `io.github.izuloom` | Consumer role |
-| --- | --- |
-| `korda-mxc-bom` | Aligns the exact SDK, Dev and classified native-runtime cohort |
-| `korda-mxc` | Stable Java API and its private runtime implementation |
-| `korda-mxc-dev` | Optional experimental/exact-JSON API borrowing the stable client |
-| `korda-mxc-runtime` | Data-only native runtime, selected by `linux-x86_64` or `linux-aarch64` classifier |
-
-The following is a future application POM fragment. `REPLACE_WITH_ACCEPTED_VERSION`
-is intentionally not an existing release version. Select the deployment
-architecture explicitly; using `linux-aarch64` requires that classifier's own
-accepted release artifact.
+Declare one product dependency. There is no platform classifier, product BOM,
+separate Dev package or native runtime artifact to choose. The build baseline is
+Maven 3.10.2 with Java release 25; a single artifact does not require Maven 4 or
+a custom resolver plugin.
 
 ```xml
 <properties>
@@ -48,29 +43,11 @@ accepted release artifact.
   <korda.mxc.version>REPLACE_WITH_ACCEPTED_VERSION</korda.mxc.version>
 </properties>
 
-<dependencyManagement>
-  <dependencies>
-    <dependency>
-      <groupId>io.github.izuloom</groupId>
-      <artifactId>korda-mxc-bom</artifactId>
-      <version>${korda.mxc.version}</version>
-      <type>pom</type>
-      <scope>import</scope>
-    </dependency>
-  </dependencies>
-</dependencyManagement>
-
 <dependencies>
   <dependency>
-    <groupId>io.github.izuloom</groupId>
-    <artifactId>korda-mxc</artifactId>
-  </dependency>
-  <dependency>
-    <groupId>io.github.izuloom</groupId>
-    <artifactId>korda-mxc-runtime</artifactId>
-    <type>jar</type>
-    <classifier>linux-x86_64</classifier>
-    <scope>runtime</scope>
+    <groupId>io.github.izuloom.korda</groupId>
+    <artifactId>mxc</artifactId>
+    <version>${korda.mxc.version}</version>
   </dependency>
 </dependencies>
 
@@ -85,18 +62,45 @@ accepted release artifact.
 </build>
 ```
 
-For the Dev examples, also add a `korda-mxc-dev` dependency in the same group,
-without an explicit version because the BOM manages it. The BOM manages both
-classified runtime identities explicitly; do not mix SDK and runtime releases
-or substitute an independently built MXC library. Runtime manifests, native
-hashes and the exact source/ABI cohort are verified before loading.
+The same JAR contains Stable and Dev API packages, private implementations and
+both Linux native resource bundles. The loader normalizes the host OS/CPU,
+selects the internal `linux-x86_64` or `linux-aarch64` runtime identity, verifies
+the compiled manifest hash and native file identities, and extracts/loads only
+that bundle. Unsupported systems and invalid bundles fail before workload
+execution. `RuntimeInfo.runtimeId()` reports the selected internal identity;
+it is not a Maven classifier. Dev examples need no second dependency, and their
+experimental permission remains explicitly false by default.
 
-Jackson Core and JSpecify are ordinary transitive Java dependencies; neither
-appears in the SDK's public value types. The core has no Kotlin runtime or
-coroutine dependency. A Kotlin application keeps its normal Kotlin/JVM build
-dependencies. Applications do not install Rust or jextract, and the SDK does
-not download native code on first use. Host sandbox tools and system libraries
-remain separate requirements.
+The initial release design covers Linux only. When Windows is separately
+implemented and accepted, its native resources and internal selection rules
+join this same `io.github.izuloom.korda:mxc` coordinate. Applications will still
+use the single dependency. The larger main JAR is the cost of shipping every
+accepted platform together. Native Image automatically includes all resources
+currently bundled by the SDK; this first design favors the same automatic
+configuration over target-specific resource pruning. Only the matching native
+library is loaded in the resulting executable.
+
+Jackson Core and JSpecify are ordinary transitive Java dependencies. The
+one-product rule does not mean zero third-party dependencies or a shaded fat JAR.
+A Kotlin application keeps its normal Kotlin/JVM build dependencies; the SDK
+requires no Kotlin runtime or coroutine library. The published product POM is
+parent-free; the build reactor is not an extra downloaded product. Sources and
+Javadoc JARs are optional IDE/documentation attachments of this same release.
+
+Applications do not install Rust or jextract, and the SDK does not download
+native code on first use. Host sandbox tools and system libraries remain separate
+requirements. A single dependency does not grant native access, install Linux
+host packages or weaken security when host prerequisites are unavailable.
+
+### Migrating the published bootstrap example
+
+The `HelloWorld.greeting()` and `HelloWorld.main(String[])` type in the published
+`0.1.0` bootstrap artifact is deliberately removed in the planned next pre-1.0
+SDK release. This is a documented breaking change, not an in-place update of
+`0.1.0`. Existing greeting consumers may stay pinned to that immutable version;
+new SDK applications define their own entry point and use the `Mxc` examples
+below after an accepted SDK release. No complete native SDK is available merely
+because the same coordinate already resolves.
 
 ## Launching on the JVM or as a Native Image
 
@@ -110,41 +114,41 @@ FFM calls. Use one permission matching the application's packaging mode.
 
 Do not combine the two into a dependency default: the tested Native Image
 classpath build rejects a named module that is not present. A Dev consumer still
-grants native access to the stable module because Dev uses that same engine.
+grants native access to this same module because all API packages share its engine.
 Missing permission produces `NATIVE_ACCESS_DENIED` before native loading.
 
-For classpath deployment, `MXC_APP_CP` denotes the application, stable SDK,
-optional Dev SDK, normal Java dependencies and the selected runtime JAR:
+For classpath deployment, `MXC_APP_CP` contains the application, the one `mxc`
+JAR and its normal third-party Java dependencies:
 
 ```bash
 java --enable-native-access=ALL-UNNAMED \
   -cp "$MXC_APP_CP" example.BinaryCapture
 ```
 
-A modular application declares its SDK dependencies normally. Omit the second
-`requires` when the application does not use Dev:
+A modular application declares one SDK module dependency, including when it
+uses the Dev package:
 
 ```java
 module example.korda {
     requires io.github.izuloom.korda.mxc;
-    requires io.github.izuloom.korda.mxc.dev;
 }
 ```
 
-Set `MXC_APP_MP` to the application, SDK, optional Dev, Jackson and compile-time
-JSpecify JARs. Keep the **data-only runtime JAR on the classpath**, using
-`MXC_RUNTIME_JAR`; it does not need to become an architecture-specific automatic
-module. This layout was exercised by the separate packaging mechanism probe.
+Set `MXC_APP_MP` to the application, the one `mxc` JAR and its Java dependencies.
+The runtime resources are already inside the SDK module; no additional runtime
+JAR or classpath resource entry is needed. The current bounded module/resource
+probe and historical Java 25 native tests are distinguished in
+[the distribution audit](../research/single-artifact-distribution.md).
 
 ```bash
 java --enable-native-access=io.github.izuloom.korda.mxc \
-  --module-path "$MXC_APP_MP" -cp "$MXC_RUNTIME_JAR" \
+  --module-path "$MXC_APP_MP" \
   --module example.korda/example.BinaryCapture
 ```
 
 The same mode-specific argument is needed at Native Image build time. The
-research toolchain is GraalVM CE 25.6.5.1+2.1 on Java 25.0.5.1. The SDK and runtime
-JARs supply foreign descriptors, resources and runtime-initialization metadata;
+research toolchain is GraalVM CE 25.6.5.1+2.1 on Java 25.0.5.1. The single SDK
+JAR supplies foreign descriptors, resources and runtime-initialization metadata;
 consumers do not enumerate C functions, write reflection configuration or run a
 tracing agent for Korda.Mxc. Native Image's own Linux compiler/linker build
 prerequisites still apply. A JVM-only consumer does not need that build toolchain.
@@ -156,7 +160,7 @@ native-image -O2 -march=compatibility \
 
 native-image -O2 -march=compatibility \
   --enable-native-access=io.github.izuloom.korda.mxc \
-  --module-path "$MXC_APP_MP" -cp "$MXC_RUNTIME_JAR" \
+  --module-path "$MXC_APP_MP" \
   --module example.korda/example.BinaryCapture korda-example-module
 ```
 

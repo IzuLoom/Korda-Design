@@ -2,26 +2,65 @@
 
 ## Scope and decision
 
-The selected distribution is a small Maven product family: one stable Java module, one Dev module delegating to its engine, one data-only native runtime artifact with two Linux classifiers, and one BOM. This uses standard Maven resolution, JAR attachment, JPMS, and Native Image metadata. It does not require an application to install Rust, fetch native code at runtime, or use a custom dependency resolver.
+The selected distribution is now one product coordinate,
+`io.github.izuloom.korda:mxc`, with one parent-free Java module POM at
+`modules/mxc/pom.xml`. Stable/Dev packages, private native bindings, both
+supported Linux runtime resources and automatic AOT metadata share its main
+JAR. Consumers declare one ordinary dependency. The internal loader selects the
+platform; no native classifier, separate Dev/runtime artifact or product BOM is
+required. Standard third-party libraries remain normal Maven dependencies.
 
-[MXC-C06](../contracts/MXC-C06-maven-distribution.md) is the normative coordinate, runtime-format, dependency, platform-floor, and publication contract. [MXC-C02](../contracts/MXC-C02-abi-binding-loader.md) owns loading and exact native identity. [MXC-C05](../contracts/MXC-C05-native-image.md) owns automatic metadata and the explicit application native-access permission. The public SDK itself has not been implemented or published by this research.
+This is a deliberate revision of the earlier four-artifact candidate, following
+the one-dependency requirement and inspection of the existing Korda repository,
+Hello example and actual Maven publication. The immutable `0.1.0` publication is
+a bootstrap example, not a completed MXC SDK. Its inspection and any new local
+single-artifact mechanism observations are recorded in
+[single-artifact distribution research](single-artifact-distribution.md).
+
+[MXC-C06](../contracts/MXC-C06-maven-distribution.md) is the normative coordinate,
+runtime-format, dependency, platform-floor, version and publication contract.
+[MXC-C02](../contracts/MXC-C02-abi-binding-loader.md) owns automatic target
+selection and exact native identity.
+[MXC-C05](../contracts/MXC-C05-native-image.md) owns automatic metadata and the
+explicit application native-access permission. No complete product
+implementation or new publication is performed by this design revision.
 
 ## Compared packaging mechanisms
 
 | Option | Assessment | Disposition |
 | --- | --- | --- |
-| Explicit architecture classifier JAR | Standard Maven identity; the application selects its Linux target; only the selected native bytes enter deployment. | Selected. |
-| Separate artifact name for each architecture | Also viable, but duplicates coordinate naming without a current need for independent versioning. | Not selected for revision 1. |
-| One all-platform runtime JAR | Simple dependency declaration but carries unused native code and complicates image resource selection. | Not selected. |
-| Download on first native use | Adds runtime network, artifact identity, availability, and deployment variability. | Prohibited by the loader contract. |
-| External native directory only | Useful to managed installations, but insufficient as the only Maven consumption experience. | Explicit optional directory, with the same identity/hash checks. |
-| Architecture-specific automatic JPMS module | Requires extra module resolution for a JAR containing resources but no Java API. | Runtime resources remain on the classpath even when SDK/application modules are named. |
-| Custom Maven packaging/lifecycle extension | Unnecessary for a POM plus attached classifier JAR. | Use the standard JAR/install/deploy lifecycle. |
+| One ordinary product JAR containing Java code and every supported native runtime | One dependency and version; same JPMS module; the loader chooses the internal runtimeId. Unused native bytes increase download/JAR/image size. | Selected; current Linux x86_64/AArch64, future supported OS additions keep the same coordinate. |
+| Facade depending transitively on separate Korda SDK/Dev/runtime artifacts | Hides declarations but still publishes and resolves multiple Korda product artifacts. | Does not satisfy the one-product requirement. |
+| Explicit native classifier or architecture-specific artifact | Standard Maven mechanisms, with per-target download size; the consumer selects another artifact identity. | Historical mechanism verified below; superseded as the product choice. |
+| Separate public Dev module | Requires another product dependency and cross-module SPI without a needed isolation boundary. | Dev remains explicit in the same JAR/module; internal SPI is unexported. |
+| Download on first native use | Adds runtime network, artifact identity, availability and deployment variability. | Prohibited by the loader contract. |
+| External native directory only | Useful to managed installations, but insufficient as the ordinary consumption experience. | Optional administrator-provided directory with the same compiled identity/hash checks. |
+| Resource-only automatic JPMS module | Adds resolution and resource placement work for the consumer. | Runtime resources live in the same named product module. |
+| Shade/fat-JAR or custom Maven resolver | Unnecessary for Java classes and resource files that already belong to one project. | Ordinary JAR/resources plugins; no third-party shading or custom resolver. |
+| Target-only Native Image resource pruning | JSON metadata has type-reachability conditions, not an OS/architecture predicate; additional hosted machinery would need independent verification. | Not required; include all bundled runtime resources and load only the detected target. |
 | Jackson Databind with reflective models | More runtime discovery than the exact versioned protocol needs. | Jackson Core streaming only; static field mapping. |
 
-Maven's [dependency mechanism](https://maven.apache.org/guides/introduction/introduction-to-dependency-mechanism.html) defines classifier/type-aware dependency identity and BOM imports. [The JAR plugin](https://maven.apache.org/plugins/maven-jar-plugin/usage.html) supplies standard packaging. [GraalVM's build configuration](https://www.graalvm.org/jdk25/reference-manual/native-image/overview/BuildConfiguration/) describes dependency-local metadata. These mechanisms, rather than a product-specific packaging framework, are the basis of the decision.
+Maven's [dependency mechanism](https://maven.apache.org/guides/introduction/introduction-to-dependency-mechanism.html)
+and [JAR plugin](https://maven.apache.org/plugins/maven-jar-plugin/usage.html)
+support the ordinary dependency and packaged resources.
+[GraalVM's resource metadata](https://www.graalvm.org/jdk25.6/reference-manual/native-image/metadata/)
+specifies automatic inclusion in an image. Maven does not itself extract or
+load a shared library; MXC-C02's private runtime loader owns that operation.
+Sources/Javadoc attachments at the same GAV serve tools and are not extra
+product dependencies.
 
-## Fixed research tools and dependencies
+## Historical experiment boundary
+
+E-PACK-01 through E-PACK-06 below are retained observations of the earlier
+separate SDK/runtime/BOM probes. Their actual artifacts, commands and results
+are not rewritten as evidence of a single-JAR product. They continue to support
+FFM/resource access, explicit native permission, generated compiled trust and
+classloader coordination mechanisms. The earlier classifier/BOM topology is no
+longer an implementation instruction. The current one-JAR inventory, parent-free
+POM, one-module Stable/Dev APIs and both-runtime/AOT acceptance follow the revised
+contracts and their own independent consumer gates.
+
+## Fixed tools and dependencies for the historical probes
 
 The execution host and native library are those in [FFM research](ffm-aot.md): Debian 13, x86_64, glibc 2.41, real MXC v1.1.0 from the pinned full source SHA, GraalVM CE 25.6.5.1+2.1, and Java 25.0.5.1. The product's planned minimum target remains Ubuntu 24.04/glibc 2.39/OpenSSL 3 and requires its own release gate.
 
@@ -50,7 +89,7 @@ A temporary producer used group `research.mxc.scratch`, version `0.0.0-research`
 
 The runtime module used `packaging=pom`. Its standard JAR plugin execution was bound to `package`, with the staged resource directory as `classesDirectory` and classifier `linux-x86_64`. Maven attached and installed the native-resource JAR beside its POM. There was no unclassified runtime JAR and no custom packaging extension.
 
-The BOM managed the SDK and both runtime `type=jar`/classifier identities separately. The consumer imported the BOM and omitted explicit versions from its SDK and x86_64 runtime dependencies. It resolved and packaged successfully. An unclassified dependency-management entry alone would not describe that classified identity; implementation must retain the classifier entries.
+The BOM managed the SDK and both runtime `type=jar`/classifier identities separately. The consumer imported the BOM and omitted explicit versions from its SDK and x86_64 runtime dependencies. It resolved and packaged successfully. An unclassified dependency-management entry alone would not describe the classified identity in that historical probe; this observation does not require a classifier or BOM in the revised product.
 
 The runtime carried the actual unmodified debug `libmxc_ffi.so`, a compact research identity/hash manifest, and its own Native Image resource metadata. The manifest was intentionally a narrow packaging fixture; it did not purport to be a complete accepted release manifest under the full format Schema. The product manifest's schema, notice references, dependency probes, exact compatibility pairing, and archive checks remain implementation acceptance work.
 
@@ -106,7 +145,7 @@ Three separate negative JVM launches rejected their inputs before a native load:
 | Change the library and update the manifest's self-reported file digest | Manifest digest differs from the compiled constant. |
 | Make both alterations, add a forged same-path audit resource, and put that JAR first on the classpath | Compiled manifest expectation still rejects the altered manifest. |
 
-No altered library was loaded. These negative launches ran on the JVM; the additional AOT experiment verified the approved bundle path, not three newly built tampered images. The complete production cache, full release-format parser, both runtime classifiers, and all hostile archive/path cases remain implementation acceptance gates. Replacing the trusted SDK's own bytecode is outside this mechanism's trust boundary.
+No altered library was loaded. These negative launches ran on the JVM; the additional AOT experiment verified the approved bundle path, not three newly built tampered images. The complete production cache, full release-format parser, both native targets, and all hostile archive/path cases remain implementation acceptance gates. Replacing the trusted SDK's own bytecode is outside this mechanism's trust boundary.
 
 ## Experiment E-PACK-06: multiple defining class loaders
 
@@ -116,9 +155,9 @@ A second run installed a random per-definition owner UUID and exact cohort strin
 
 These JVM mechanism observations support MXC-C02's explicit single-defining-loader contract. Parent-delegated SDK classes remain usable by multiple plugins/clients. They do not establish arbitrary dynamic class loading in Native Image, protection against hostile code replacing system properties, or the full application's plugin lifecycle. The claim remains after an attempted native load; a failed or closed client never makes a different native cohort safe to load in the same process.
 
-## Reproduction recipe
+## Reproduction recipe for the historical probes
 
-Regenerate the three small temporary producer modules and an independent consumer outside the formal repositories. Use the exact tool/dependency versions above, Java release 25, and the real upstream library rebuilt as described in the FFM report. The essential standard attachment configuration is:
+To reproduce the recorded historical experiment, regenerate the three small temporary producer modules and an independent consumer outside the formal repositories. Do not use that old module topology as the product scaffold; the current single-artifact recipe is in [single-artifact research](single-artifact-distribution.md). Use the exact tool/dependency versions above, Java release 25, and the real upstream library rebuilt as described in the FFM report. The essential standard attachment configuration is:
 
 ```xml
 <packaging>pom</packaging>
@@ -185,4 +224,4 @@ The selected initial baseline is fixed for implementation: Ubuntu 24.04 LTS, gli
 
 Publication remains unauthorized. The [Native Build Tools Maven driver](https://graalvm.github.io/native-build-tools/latest/maven-plugin.html) and [Central Portal plugin](https://central.sonatype.org/publish/publish-portal-maven/) are selected standard mechanisms. A future task must validate the application plugin, complete POM/source/Javadoc/license/signature bundle, ownership of the Maven namespace, deterministic assembly, and local-only publishing rehearsal. No staging credentials, repository upload, artifact replacement, or release claim was made here.
 
-The actual research suite validates a standard path from Maven producer to an unrelated Java consumer and embedded-native AOT application. Its fixtures do not establish the complete SDK API, every codec mapping, production extractor race safety, AArch64, minimum-image compatibility, or successful isolation on this restricted host. Those gates remain visible in the Plan handoff.
+The historical research suite validates its recorded standard path from a multi-artifact Maven producer to an unrelated Java consumer and embedded-native AOT application. It is not an execution claim for the revised complete single-artifact SDK. Its fixtures do not establish the complete SDK API, every codec mapping, production extractor race safety, AArch64, minimum-image compatibility, or successful isolation on this restricted host. Those gates remain visible in the Plan handoff.

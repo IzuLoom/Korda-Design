@@ -16,7 +16,7 @@ Schemas are separate evidence surfaces and must be reconciled.
 | MXC-C03 | [Ownership, async, cancellation and IO](contracts/MXC-C03-ownership-async-io.md) | Architecture/API |
 | MXC-C04 | [Schema mapping and Linux security](contracts/MXC-C04-schema-security-linux.md) | Architecture/API + upstream audit |
 | MXC-C05 | [GraalVM Native Image and automatic configuration](contracts/MXC-C05-native-image.md) | FFM/AOT |
-| MXC-C06 | [Maven modules, native distribution and licensing](contracts/MXC-C06-maven-distribution.md) | FFM/AOT |
+| MXC-C06 | [Single Maven artifact, native distribution and licensing](contracts/MXC-C06-maven-distribution.md) | FFM/AOT |
 | MXC-C07 | [Testing, performance and product CI](contracts/MXC-C07-testing-product-ci.md) | Architecture/API |
 
 Source inventories and coverage manifests are owned by the upstream audit line.
@@ -40,6 +40,7 @@ document checks pass; [current phase](../../CURRENT-PHASE.md) preserves open gat
   and [native experiments](research/native-experiment-record.md).
 - [FFM and Native Image research](research/ffm-aot.md) and
   [Maven/JPMS/packaged consumer evidence](research/maven-ecosystem.md).
+- [Single-artifact distribution and actual publication audit](research/single-artifact-distribution.md).
 - [Exact static Schema validation mechanism](research/schema-validation.md) and
   [deterministic historical corpus recipe](research/schema-corpus-recipe.md).
 - [PTY bridge draining and finalization](research/pty-bridge-drain.md).
@@ -58,7 +59,8 @@ document checks pass; [current phase](../../CURRENT-PHASE.md) preserves open gat
   [source review](reviews/upstream-review.md),
   [FFM/distribution review](reviews/ffm-distribution-review.md) and
   [architecture/API/security review](reviews/architecture-review.md), and
-  [continuation consistency/recovery review](reviews/continuation-review.md).
+  [continuation consistency/recovery review](reviews/continuation-review.md), and
+  [single-artifact integration review](reviews/single-artifact-review.md).
 
 ## Delivery rule
 

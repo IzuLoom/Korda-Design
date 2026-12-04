@@ -1,5 +1,10 @@
 # Independent architecture and task-alignment review
 
+> Historical review: this record predates the single-artifact amendment. Its
+> split-module/classified-runtime/BOM conclusions are superseded by current
+> C01/C02/C05/C06 and the [single-artifact review](single-artifact-review.md).
+> Original observations remain evidence only for their stated conditions.
+
 ## Scope and verdict
 
 The Plan/CI workstream independently reviewed revision 1 of
