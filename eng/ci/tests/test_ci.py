@@ -350,10 +350,28 @@ class DocumentCI(unittest.TestCase):
         self.assertEqual(self.selected(base=before)["checks"], ["example"])
         self.assertIn("PASS example", self.execute(base=before).stdout)
 
-    def test_wrong_target_and_deleted_integration_branch_fail(self):
-        for kind in ("pull_request", "push"):
-            self.assertIn("only accepts", self.command(env=self.event(kind, self.base, self.base, "wrong"), expected=1).stderr)
-        self.assertIn("Deleting the integration branch", self.command(env=self.event("push", self.base, "0" * 40), expected=1).stderr)
+    def test_branch_events_accept_any_base_or_push_branch(self):
+        path = "docs/prose.md"
+        self.write(path, "# Changed prose\n")
+        head = self.commit("change prose")
+        for branch in ("main", "feature/docs"):
+            for kind in ("pull_request", "push"):
+                with self.subTest(branch=branch, kind=kind):
+                    env = self.event(kind, self.base, head, branch)
+                    result = self.command("--list", "--json", env=env)
+                    self.assertEqual(json.loads(result.stdout)["changed_paths"], [path])
+
+    def test_tag_push_is_rejected(self):
+        env = self.event("push", self.base, self.base)
+        path = Path(env["GITHUB_EVENT_PATH"])
+        payload = json.loads(path.read_text())
+        payload["ref"] = "refs/tags/v1"
+        path.write_text(json.dumps(payload))
+        self.assertIn("Expected a branch push", self.command(env=env, expected=1).stderr)
+
+    def test_branch_deletion_is_rejected(self):
+        env = self.event("push", self.base, "0" * 40)
+        self.assertIn("Deleting a branch", self.command(env=env, expected=1).stderr)
 
     def test_checkout_mismatch_fails(self):
         self.write("docs/new.md", "# New\n")

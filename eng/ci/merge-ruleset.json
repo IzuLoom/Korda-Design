@@ -5,7 +5,7 @@
   "bypass_actors": [],
   "conditions": {
     "ref_name": {
-      "include": ["refs/heads/mxc"],
+      "include": ["~ALL"],
       "exclude": []
     }
   },

@@ -16,14 +16,14 @@ NEEDS='{"documents":{"result":"success"}}' python3 eng/ci/verification.py
 The selected `--head` must be checked out when executing checks. Actions passes
 its event implicitly: Python reads `GITHUB_EVENT_NAME` and `GITHUB_EVENT_PATH`.
 The workflow checks out the actual PR head or push after SHA, fetches two commits,
-then invokes the same runner. PR events must target `mxc`; push events must target
-`refs/heads/mxc`. Branch deletion is rejected. YAML has no path/type/check logic.
+then invokes the same runner. PRs can target any branch. Push events must name a branch.
+Tag pushes and branch deletions are excluded from validation. YAML has no path/type/check logic.
 
 PR selection compares the PR head with its merge-base against the actual base
 SHA. Push selection uses the event's before/after range, including every pushed
 commit. First pushes compare the empty tree. Missing shallow history is fetched
 in bounded increments. No historical acceptance commit is replayed. Remote PR
-mergeability and the merged `mxc` push are checked separately.
+mergeability and the post-merge branch push are checked separately.
 
 ## Required verification and merge enforcement
 
@@ -35,7 +35,7 @@ the job.
 The dependent final job has `if: always()` and passes GitHub's `needs` result to
 `verification.py`. The verifier accepts only `documents.result == "success"`;
 missing, malformed, failed, cancelled, skipped or neutral results fail. Pull
-requests publish the exact check name `CI / Verification`; integration pushes
+requests publish the exact check name `CI / Verification`; branch pushes
 publish `Branch verification`, so a push result cannot satisfy the PR gate.
 The workflow also handles PR base edits and has no path filter. A cancelled
 document job cannot produce a successful final check; the latest PR commit must
@@ -50,8 +50,7 @@ validation. GitHub documents the dependency-failure behavior and use of `always(
 in [`jobs.<job_id>.needs`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idneeds).
 The [`needs` context](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#needs-context)
 provides each direct dependency's result.
-The settings below follow [Korda's inspected rule](https://github.com/IzuLoom/Korda/rules/28680676),
-with the target narrowed to this repository's integration branch.
+The settings below follow [Korda's all-branches rule](https://github.com/IzuLoom/Korda/rules/28680676).
 
 The workflow produces a check; GitHub repository rules make it mandatory.
 Configure an active branch ruleset with these settings before treating the gate
@@ -59,7 +58,7 @@ as merge enforcement:
 
 | Setting | Required value |
 | --- | --- |
-| Target | Only `refs/heads/mxc` (branch pattern `mxc`) |
+| Target | All branches (`~ALL`), no exclusions |
 | Enforcement | Active |
 | Bypass list | Empty |
 | Pull request | Required; no additional review-count requirement |
@@ -68,7 +67,7 @@ as merge enforcement:
 | Require up-to-date branch | Disabled, matching the reference rule |
 | Exempt branch creation | Disabled |
 
-Keep existing rules for other branches unchanged. Read back the effective rule,
+Read back the effective rule,
 confirm the exact check name and provider on the PR's latest head, and wait for
 success before merging. A pending, missing or failing required check must block
 the merge. Record actual rule, PR and run results in the canonical handoff;
@@ -105,11 +104,12 @@ that ID and its exact branch scope before changing it; do not create duplicates
 or overwrite a different rule. An intended update to this same rule uses `PUT`
 at `repos/$CI_REPOSITORY/rulesets/RULESET_ID` with the same input file.
 
-Read back the selected rule and the effective rules on the integration branch:
+Read back the ruleset and its effective rules on individual branches:
 
 ```bash
 gh api "repos/$CI_REPOSITORY/rulesets/RULESET_ID"
 gh api "repos/$CI_REPOSITORY/rules/branches/mxc"
+gh api "repos/$CI_REPOSITORY/rules/branches/main"
 ```
 
 Replace `RULESET_ID` with the actual returned ID. Confirm the active rule matches

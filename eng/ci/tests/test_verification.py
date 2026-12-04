@@ -14,12 +14,12 @@ GATE = SOURCE / "eng/ci/verification.py"
 
 
 class Verification(unittest.TestCase):
-    def test_ruleset_requires_the_pr_gate_without_bypass_on_only_the_integration_branch(self):
+    def test_ruleset_requires_the_pr_gate_without_bypass_on_every_branch(self):
         rule = json.loads((SOURCE / "eng/ci/merge-ruleset.json").read_text())
         self.assertEqual(rule["target"], "branch")
         self.assertEqual(rule["enforcement"], "active")
         self.assertEqual(rule["bypass_actors"], [])
-        self.assertEqual(rule["conditions"], {"ref_name": {"include": ["refs/heads/mxc"], "exclude": []}})
+        self.assertEqual(rule["conditions"], {"ref_name": {"include": ["~ALL"], "exclude": []}})
         entries = rule["rules"]
         self.assertEqual(sorted(entry["type"] for entry in entries),
                          ["pull_request", "required_status_checks"])

@@ -1,10 +1,9 @@
 name: Document CI
 on:
   pull_request:
-    branches: [mxc]
     types: [opened, synchronize, reopened, edited]
   push:
-    branches: [mxc]
+    branches: ['**']
 permissions:
   contents: read
 concurrency:
