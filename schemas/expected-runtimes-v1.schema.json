@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/IzuLoom/Korda-Design/raw/mxc/schemas/expected-runtimes-v1.schema.json",
-  "title": "Korda.Mxc main-SDK runtime trust audit catalog",
-  "description": "The corresponding generated Java constants are the loader authority; this audit resource does not establish trust by itself.",
+  "title": "Korda.Mxc single-artifact runtime trust audit catalog",
+  "description": "The internal runtimeId keys identify bundles embedded in the same product JAR, not Maven classifiers. The corresponding generated Java constants are the loader authority; this audit resource does not establish trust by itself.",
   "type": "object",
   "additionalProperties": false,
   "required": [

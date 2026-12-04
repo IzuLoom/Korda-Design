@@ -38,7 +38,7 @@ Stable native and Java-layer failure categories; workload nonzero exit and obser
 | `public static final ErrorCode UNSUPPORTED_PLATFORM` | The selected runtime/operation is outside Linux support. |
 | `public static final ErrorCode NATIVE_ACCESS_DENIED` | The calling Java module lacks native-access permission. |
 | `public static final ErrorCode RUNTIME_NOT_FOUND` | No compatible verified runtime resource or override exists. |
-| `public static final ErrorCode RUNTIME_MISMATCH` | ABI/version/classifier/checksum/ELF/dependency identity disagrees. |
+| `public static final ErrorCode RUNTIME_MISMATCH` | ABI/version/runtimeId/checksum/ELF/dependency identity disagrees. |
 | `public static final ErrorCode RESOURCE_LIMIT` | The bounded process/queue/allocation budget cannot admit this work. |
 | `public static final ErrorCode CLOSED` | A client/process is closing or closed and rejects new work. |
 | `public static final ErrorCode CANCELLED` | An owned or observer operation was cancelled according to its contract. |
@@ -394,7 +394,7 @@ Exact fields of the Linux C ABI platform-support response; Java does not invent 
 ### io.github.izuloom.korda.mxc.RuntimeInfo
 
 ```java
-public record RuntimeInfo(String sdkVersion, String nativeVersion, String upstreamCommit, String abiFingerprint, String classifier, String targetTriple, Path libraryPath, boolean nativeImage)
+public record RuntimeInfo(String sdkVersion, String nativeVersion, String upstreamCommit, String abiFingerprint, String runtimeId, String targetTriple, Path libraryPath, boolean nativeImage)
 ```
 
 Detached verified runtime identity and loader diagnostics; reading it cannot switch the engine cohort.
@@ -405,12 +405,12 @@ Detached verified runtime identity and loader diagnostics; reading it cannot swi
 
 | Public member | Required behavior |
 | --- | --- |
-| `public RuntimeInfo(String sdkVersion, String nativeVersion, String upstreamCommit, String abiFingerprint, String classifier, String targetTriple, Path libraryPath, boolean nativeImage)` | Creates an immutable value. Non-null and immutable-value rules apply. |
+| `public RuntimeInfo(String sdkVersion, String nativeVersion, String upstreamCommit, String abiFingerprint, String runtimeId, String targetTriple, Path libraryPath, boolean nativeImage)` | Creates an immutable value. Non-null and immutable-value rules apply. |
 | `public String sdkVersion()` | Exact Java SDK release version. Returns the immutable component without native access. |
 | `public String nativeVersion()` | Native mxc_version package version, not ABI negotiation. Returns the immutable component without native access. |
 | `public String upstreamCommit()` | Full upstream commit SHA from the verified runtime manifest. Returns the immutable component without native access. |
 | `public String abiFingerprint()` | Verified normalized ABI identity. Returns the immutable component without native access. |
-| `public String classifier()` | Selected linux-x86_64 or linux-aarch64 runtime classifier. Returns the immutable component without native access. |
+| `public String runtimeId()` | Selected internal platform identity, linux-x86_64 or linux-aarch64; never a consumer Maven classifier. Returns the immutable component without native access. |
 | `public String targetTriple()` | Exact Rust GNU/Linux target triple. Returns the immutable component without native access. |
 | `public Path libraryPath()` | Verified absolute loaded native-library path; explicit diagnostics only. Returns the immutable component without native access. |
 | `public boolean nativeImage()` | Whether this execution is the Native Image runtime. Returns the immutable component without native access. |

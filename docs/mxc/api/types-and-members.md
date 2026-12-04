@@ -9,11 +9,15 @@ ownership. Implementers must not add implicit constructors or expose FFM types.
 ## Packages and common rules
 
 - `io.github.izuloom.korda.mxc`: client, process, operation, result, runtime,
-  diagnostics and telemetry API; Maven artifact `korda-mxc`.
+  diagnostics and telemetry API; the single `io.github.izuloom.korda:mxc` artifact.
 - `io.github.izuloom.korda.mxc.config`: immutable stable authoring, policy helpers
-  and the closed JSON value algebra; the same stable artifact.
+  and the closed JSON value algebra; the same product artifact.
 - `io.github.izuloom.korda.mxc.dev`: explicit versioned Dev view and exact JSON
-  compatibility access; Maven artifact `korda-mxc-dev`.
+  compatibility access; the same product artifact, with explicit Dev permission unchanged.
+
+One JPMS module `io.github.izuloom.korda.mxc` exports these three packages.
+The bootstrap `HelloWorld` API in release `0.1.0` is excluded from the planned
+`0.2.0` SDK; C01 documents this explicit pre-1.0 breaking migration.
 
 All public packages use JSpecify 1.0.0 `@NullMarked`. Java null is rejected except
 the `@Nullable Object` argument of `equals`. Optional.empty means omitted; JSON

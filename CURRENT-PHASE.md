@@ -32,6 +32,23 @@ Maven distribution, and testing/product CI. Core mechanisms and choices are
 fixed. Remaining execution work is expressed as concrete gates, not an invitation
 to redesign the architecture. No production SDK has been implemented here.
 
+## Single-artifact amendment
+
+The only product coordinate is now `io.github.izuloom.korda:mxc`. Its existing
+`modules/mxc` parent-free POM is the basis for the planned one JAR/JPMS module
+containing all public packages and accepted native targets. Linux OS/CPU selection is internal; no
+product BOM, Dev artifact, native classifier or published reactor is required.
+Future Windows resources retain the same coordinate after separate acceptance.
+C01/C02/C04/C05/C06/C07 and the API catalog are revised consistently; C03 ownership
+and cancellation semantics are unchanged. The generic AGENTS mechanisms are
+unchanged by this product-specific amendment.
+
+The [publication audit](docs/mxc/research/single-artifact-distribution.md) pins
+the real Korda source and reads back Maven Central `0.1.0`. That release contains
+only HelloWorld and no MXC native engine. It stays immutable; `0.2.0` is the
+planned full SDK version, not a release performed or authorized here. Its explicit
+bootstrap API removal and current declaration evidence boundary are documented.
+
 ## Actual evidence and its limits
 
 | Evidence | Observed result |
@@ -41,8 +58,8 @@ to redesign the architecture. No production SDK has been implemented here.
 | Generated Rust/header/Java FFM | Actual MXC ABI calls and all required descriptor resolutions passed on JVM and default-O2 Native Image |
 | Nonblocking POSIX IO | Binary data, backpressure, captured errno/variadic calls, cancellation and EPIPE mechanisms passed on JVM/AOT |
 | Actual upstream PTY bridge | Six Rust/JVM/portable-O2 AOT comparisons reproduced premature-finalizer truncation and verified the drain-before-finalize order; this is transport-fixture evidence, not isolation |
-| Independent Maven consumers | Classpath and JPMS packaged native loading and automatic AOT metadata/resources passed; portable CPU-target output ran on the current x86_64 host |
-| Java/Kotlin declarations | Fourteen consumer/Javadoc cases met expected outcomes, including five intentional compilation failures; this proves typing rather than product execution |
+| Historical independent Maven consumers | Former split-artifact classpath/JPMS native loading and automatic AOT metadata/resources passed on the recorded x86_64 host; this does not prove the revised single-JAR product |
+| Historical Java/Kotlin declarations | Fourteen consumer/Javadoc cases met expected outcomes, including five intentional compilation failures; the former two-module layout and `classifier()` digest predate the current amendment |
 | Static Schema mechanism | Three actual schemas generated 1,108 predicates; 191 selected cases agreed with a draft-07 oracle on JVM/AOT; not every field/branch has product runtime acceptance |
 | Documentation CI | Formal records, references and Git routing are checked locally/remotely; actual PR/run identities are in Plan's handoff |
 
@@ -74,7 +91,7 @@ Do not repeat an unchanged denied experiment or stop unrelated design/plan/CI
 work for that reason. This disposition grants no additional implementation,
 publication, host-configuration or remote-provisioning authority.
 
-The planned classifiers are GNU/Linux x86_64 and AArch64, with the fixed Ubuntu
+The planned internal runtime targets are GNU/Linux x86_64 and AArch64, with the fixed Ubuntu
 24.04/glibc 2.39/OpenSSL 3 target floor. Exact dependency inspection and matching
 host execution are mandatory before any future release. Implementation tasks
 remain `planned_candidate` and do not acquire authorization from research results.

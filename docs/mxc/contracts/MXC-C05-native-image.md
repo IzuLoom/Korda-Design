@@ -1,6 +1,6 @@
 # MXC-C05 — GraalVM Native Image and automatic FFM configuration
 
-Revision: 2. Scope: Linux. Status: design candidate with executable mechanism and real-MXC ABI evidence; the complete product matrix remains a separate acceptance gate. Contract revision is independent of the future SDK release version.
+Revision: 3. Scope: Linux. Status: design candidate with executable mechanism and real-MXC ABI evidence; the complete product matrix remains a separate acceptance gate. Contract revision is independent of the future SDK release version.
 
 ## Runtime architecture
 
@@ -16,11 +16,11 @@ An additional packaged x86_64 consumer was actually compiled with `-O2 -march=co
 
 ## Metadata generation and placement
 
-The stable SDK JAR contains:
+The sole `io.github.izuloom.korda:mxc` JAR contains both Stable/Dev code, both accepted Linux runtime trees, and this one metadata directory:
 
 ```text
-META-INF/native-image/io.github.izuloom/korda-mxc/native-image.properties
-META-INF/native-image/io.github.izuloom/korda-mxc/reachability-metadata.json
+META-INF/native-image/io.github.izuloom.korda/mxc/native-image.properties
+META-INF/native-image/io.github.izuloom.korda/mxc/reachability-metadata.json
 ```
 
 The metadata is generated from the reviewed native ABI and POSIX adapter signatures. At the MXC-only baseline, 48 Linux functions collapse to 15 distinct downcall descriptors. Counts alone do not prove coverage: the gate compares every function's canonical descriptor, options, and generated method type. POSIX descriptors extend this set; their `captureCallState` and variadic options are part of identity and cannot be dropped during deduplication.
@@ -55,13 +55,47 @@ The library supplies its known FFM metadata and package initialization rules aut
 
 A JVM launcher requires the Java platform's native-access permission, as specified in MXC-C02. The application also supplies that single permission when building its Native Image: `--enable-native-access=ALL-UNNAMED` for classpath packaging, or `--enable-native-access=io.github.izuloom.korda.mxc` for named-module packaging. The SDK dependency's properties deliberately omit this mode-specific permission. Maven consumer examples supply the appropriate build argument once; they do not enumerate native functions or handwrite reachability metadata.
 
-This separation is an experimentally required choice. A dependency properties file naming both `ALL-UNNAMED` and the stable module failed the classpath Native Image build with a fatal unknown-module error on the tested GraalVM version. It is not a portable combined default. Do not introduce a private Graal feature or suppress a module-resolution failure to grant permission indirectly. The independent consumers verify `Module.isNativeAccessEnabled()` in the actual calling module, alongside successful real native calls. Permission remains explicit while foreign/resource/initialization configuration is automatic.
+This separation is an experimentally required choice. A dependency properties file naming both `ALL-UNNAMED` and the stable module failed the classpath Native Image build with a fatal unknown-module error on the tested GraalVM version. It is not a portable combined default. Do not introduce a private Graal feature or suppress a module-resolution failure to grant permission indirectly. This distribution also needs no public hosted Feature or additional GraalVM SDK dependency just to select resource files. The independent consumers verify `Module.isNativeAccessEnabled()` in the actual calling module, alongside successful real native calls. Permission remains explicit while foreign/resource/initialization configuration is automatic.
 
 No blanket `--add-opens`, private-JDK reflection, or JNI configuration is required by the architecture. If a future third-party dependency needs metadata, its own contract and consumer tests must account for it. Do not silently expand reflection reachability to all classes in a package.
 
 ## Resources and JSON
 
-The runtime classifier JAR embeds its own resource metadata for `runtime.json`, native libraries, notices, and any explicitly declared helper. A native executable reads these resources and uses the same validated extractor as the JVM. Include-list generation must handle both direct classpath dependencies and a shaded application without merging different files into the same metadata path.
+The same main JAR contains `META-INF/korda-mxc/expected-runtimes.json` and
+both `META-INF/korda-mxc/linux-x86_64/` and
+`META-INF/korda-mxc/linux-aarch64/` runtime trees. Generate resource entries from
+the final package inventory for their manifests, libraries, notices and any
+declared helpers, plus the product's distribution notices. Do not use an
+unrestricted classpath-resource glob. The metadata directory above is packaged
+once; there are no independent SDK/runtime metadata JARs or consumer-selected
+native classifiers.
+
+The selected mechanism intentionally embeds all currently supported runtime
+resources into a Native Image executable. At runtime the same internal
+OS/architecture detector and verified extractor used by the JVM select exactly
+one tree. The other target remains an unused embedded resource; it is neither
+extracted, linked nor loaded. This increases executable/resource size, but keeps
+the same one-dependency experience with deterministic automatic metadata in
+classpath and JPMS modes. The jar size and per-target native byte totals are
+reported by packaging/performance gates; do not claim target-only image pruning.
+
+GraalVM's [versioned resource metadata specification](https://www.graalvm.org/jdk25.6/reference-manual/native-image/metadata/)
+provides resource paths, an optional module name, and `typeReached` conditions;
+it does not specify an OS/architecture selector in JSON. No invented metadata
+field, application-supplied native resource flag, private API, hosted feature,
+extra build-time SDK dependency, or runtime download is needed for the chosen
+all-resources mechanism. Future target-only image pruning would be a separately
+verified optimization, not a missing implementation decision or an acceptance
+requirement for this revision.
+
+Omit a hardcoded module qualifier from the common resource entries so the same
+metadata works when the SDK is on either classpath or module path. Access the
+resources through the defining SDK class/module and preserve that identity in
+JPMS tests. Native Image resources are streams, not filesystem paths: the loader
+validates and extracts the selected bytes using MXC-C02 before an absolute-path
+FFM lookup. Applications that deliberately shade/repackage must retain this
+metadata and resource inventory and their applicable notices; the SDK itself
+uses ordinary JAR packaging without shading.
 
 The JSON codec uses exact versioned model mappings and generated/static serialization entry points. It must not select classes by untrusted type names or perform runtime schema compilation. Verify all stable and Dev schema variants, optional/null distinctions, unsigned range handling, Unicode, unknown output enum values, and structured errors in the native executable. A successful trivial serialization example is not full schema coverage.
 
@@ -81,7 +115,7 @@ The product owner model uses operation/owner-thread confined arenas and a proces
 | Same fixture as Native Image | Executable FFM mechanisms and metadata under a recorded compiler configuration. | All product API or backend behavior. |
 | Real MXC ABI smoke | Exact native version; every Linux descriptor resolves; all struct offsets; real errors/cleanup/platform responses. | Successful isolated workload execution on an unavailable backend. |
 | Real POSIX fixture on JVM/AOT | Errno capture, variadic fcntl, poll/write backpressure, SIGPIPE handling, owner close. | Correct MXC handle/native-stdio transfer without the integration gate. |
-| Independent packaged consumer | JAR-distributed metadata and resources; classpath/module path; no builder-local file dependency. | A different architecture or libc floor. |
+| Independent packaged consumer | One product dependency and JAR with both runtime trees; automatic metadata in classpath/module path; both trees embedded in AOT, selected target alone extracted/loaded; no builder-local file dependency. | A different architecture or libc floor, or target-only image pruning. |
 | Real backend consumer | Filesystem/network isolation, IO/PTY, lifecycle, cancellation/timeout, cleanup. | Another backend or platform not actually executed. |
 
 Use a newly launched executable for each run. Inspect missing-native-library and missing-metadata negative cases; require failure rather than fallback. On Linux x86_64 and AArch64 separately, run the actual supported backend suite, not only compilation. Mark a required unavailable host capability as `blocked_host`, with its observed error and replay conditions, rather than `passed` or an unnoticed test skip.
@@ -90,4 +124,4 @@ The current environment's Bubblewrap workload attempt is blocked by a `NETLINK_R
 
 ## Future implementation acceptance
 
-The future Maven product's Native Image lane is accepted only when the published-layout JARs build and execute a consumer without handwritten foreign/reflection configuration; runtime extraction and exact native identity checks work; all supported schema/API/IO/security scenarios pass; and both supported Linux architectures have execution evidence. The existence of this contract or the successful mechanism experiment does not authorize product implementation or publication.
+The future Maven product's Native Image lane is accepted only when the single published-layout product JAR builds and executes a one-dependency consumer without handwritten foreign/reflection configuration; both bundled runtime trees appear in the image resource inventory, only the detected target is extracted/loaded, and exact native identity checks work; all supported schema/API/IO/security scenarios pass; and both supported Linux architectures have execution evidence. Earlier multi-JAR experiments establish the recorded FFM/resource mechanisms, not a newly executed complete single-JAR product. The existence of this contract or a successful mechanism experiment does not authorize product implementation or publication.

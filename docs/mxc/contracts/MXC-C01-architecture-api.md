@@ -1,6 +1,6 @@
 # MXC-C01 — Architecture and public API
 
-Revision: 1. Status: candidate. Product implementation is not authorized.
+Revision: 2. Status: candidate. Product implementation is not authorized.
 
 ## Product boundary
 
@@ -21,30 +21,45 @@ ABI compatibility assertions.
 
 ## Modules and ownership
 
-Group ID: `io.github.izuloom`.
+The only published product coordinate is `io.github.izuloom.korda:mxc`.
+The product is one ordinary unclassified JAR built by the existing
+`modules/mxc/pom.xml`, with one named module `io.github.izuloom.korda.mxc`.
+That POM declares its consumer metadata and dependencies directly, without a
+parent. The repository root is an unpublished aggregate reactor with install
+and deploy disabled; it is not a parent dependency of the product POM.
 
-| Product path / artifact | JPMS module | Responsibility |
-| --- | --- | --- |
-| `modules/korda-mxc` / `korda-mxc` | `io.github.izuloom.korda.mxc` | Stable public API; ownership/control/IO; private FFM, loading, codecs, errors and platform diagnostics |
-| `modules/korda-mxc-dev` / `korda-mxc-dev` | `io.github.izuloom.korda.mxc.dev` | Explicit experimental typed authoring and exact-JSON compatibility view over a borrowed stable client |
-| `modules/korda-mxc-runtime` / `korda-mxc-runtime` | Resource JAR, no API module | Matched native binaries and runtime manifest; classifiers `linux-x86_64` and `linux-aarch64` |
-| `modules/korda-mxc-bom` / `korda-mxc-bom` | POM | Align the complete exact release cohort and both classified runtime dependencies |
+| Internal responsibility | Location in the same product |
+| --- | --- |
+| Stable API and policy values | Public packages `io.github.izuloom.korda.mxc` and `.config` |
+| Experimental typed/exact-JSON API | Public package `io.github.izuloom.korda.mxc.dev`, with the existing explicit permission and borrowed-client rules |
+| FFM, loader, ownership, IO, codecs and Dev access seam | Unexported implementation packages under the same module |
+| Matched native runtimes and manifests | Internal resources `META-INF/korda-mxc/<runtimeId>/` for `linux-x86_64` and `linux-aarch64` |
+| FFM/AOT/resource configuration | Dependency-local metadata under `META-INF/native-image/io.github.izuloom.korda/mxc/` |
 
-Tests, `eng/generate`, `eng/native`, `eng/ci` and consumer projects are repository
-infrastructure, not additional published products. Generated bindings and codecs
-are build outputs, not handwritten public contracts. Main exports only
-`io.github.izuloom.korda.mxc` and `.config`. Dev exports only `.dev`. The main
-module additionally exports `internal.spi` **qualified to the Dev module**;
-all FFM, loader, execution and codec implementation packages remain unexported.
-Classpath consumers receive the same supported API boundary even though JPMS
-encapsulation is not active there.
+The module exports exactly the three public packages above. No internal package
+is exported, including `internal.spi`; no second Dev module or qualified export
+is needed. Classpath consumers have the same supported API boundary even though
+JPMS encapsulation is not active there. Presence of Dev classes never enables
+experimental execution. Platform selection is internal SDK behavior; consumers
+supply no platform classifier, product BOM or separate native/Dev dependency.
+Future Windows support extends the resource inventory and internal dispatch of
+this same coordinate after its own design and execution acceptance; this revision
+ships no Windows support and grants no Windows implementation authority.
+
+Tests, `eng/generate`, `eng/native`, `eng/ci` and consumer projects are private
+repository infrastructure. Generated bindings, codecs, trust constants and
+native bundles are build outputs below `modules/mxc/target/`, not handwritten
+public contracts or additional published artifacts. Sources, Javadoc, the POM,
+checksums and signatures are ordinary attachments of the same release.
 
 Use Jackson Core 3.3.0 streaming internally; do not expose Jackson types or use
-Databind/reflection to serialize arbitrary consumer objects. Public packages use
-JSpecify 1.0.0 `@NullMarked`, with `@Nullable` only where the declaration catalog
-explicitly permits it. No framework, dependency injection container, reactive
-streams framework or coroutine library is required. The actual Maven/JPMS/AOT
-experiments and exact build plugins are specified in C05/C06.
+Databind/reflection to serialize arbitrary consumer objects. Jackson Core and
+JSpecify 1.0.0 are ordinary third-party dependencies resolved transitively; the
+single-product requirement does not require shading them or suppressing their
+licenses. Public packages use `@NullMarked`, with `@Nullable` only where the
+catalog permits it. No framework, dependency injection container, reactive
+streams framework or coroutine library is required. C05/C06 fix build and runtime
+metadata, resource costs and independent consumer acceptance.
 
 ## Public declaration authority
 
@@ -167,34 +182,33 @@ heuristic rewrites every nonzero workload exit into a backend exception.
 
 ## Dev bridge and unsupported phase API
 
-`MxcDev.attach(Mxc)` creates a borrowed immutable view; closing the parent makes
-future Dev operations fail CLOSED. It shares the same admission, deadlines,
-loader cohort and cleanup records. There is no stable-to-Dev dependency cycle.
-Handle-free lifecycle/dry-run calls reserve the same bounded admission slot and
-use one platform control owner; C03 fixes their cancellation, result destruction
-and retained-cleanup rules without inventing an uninterruptible-call rollback.
-Before borrowing, compare the Dev artifact's compile-time cohort identity with
-the main module's identity: SDK release, upstream commit, binding/ABI fingerprint
-and exact Schema fingerprints must match. A mismatch is RUNTIME_MISMATCH before
-the Dev view schedules work or initiates native activity. Creating the parent
-may already have loaded the main module's valid runtime; attaching a mismatched
-Dev artifact must not load another cohort or make an additional native call.
-BOM alignment alone is insufficient because an
-application can override dependency versions; JPMS versions do not cover the
-classpath case either.
-Public exact-JSON requests are parsed and checked in the Dev artifact; private
-stable engine operations receive an immutable invocation with JSON text and
-an explicit experimental boolean, never a consumer-supplied FFM callback.
+`MxcDev.attach(Mxc)` creates a borrowed immutable view in the same module;
+closing the parent makes future Dev operations fail CLOSED. It shares admission,
+deadlines, the verified loader cohort and cleanup records. Handle-free lifecycle/
+dry-run calls reserve the same bounded admission slot and use one platform
+control owner; C03 fixes cancellation, result destruction and retained cleanup.
 
-The qualified SPI has a single `DevGateway` interface, a `DevAccess.borrow(Mxc)`
-factory and internal immutable invocation records. Its operations return the
-existing `MxcOperation<ExecutionResult>`, `MxcOperation<MxcProcess>`,
+Stable and Dev code are compiled into one release, so there is no independently
+versioned Dev artifact or main/Dev artifact negotiation. One generated cohort
+identity fixes the SDK release, upstream commit, ABI and exact Schema fingerprints
+for all code and bundled runtimes. Generation drift, conflicting duplicate/shadowed product
+resources and incompatible runtime overrides remain fail-closed checks under
+C02/C06. JPMS module versions alone are not a trust anchor.
+Public exact-JSON requests are parsed and checked by the Dev facade; the private
+engine receives an immutable invocation with JSON text and an explicit
+experimental boolean, never a consumer-supplied FFM callback.
+
+The unexported `internal.spi` package retains a single `DevGateway` interface,
+a `DevAccess.borrow(Mxc)` factory and internal immutable invocation records.
+It joins implementation packages within one module, with no qualified exports
+and no supported third-party extension point. Its operations return the existing
+`MxcOperation<ExecutionResult>`, `MxcOperation<MxcProcess>`,
 `MxcOperation<MxcPtyProcess>` and `MxcOperation<JsonValue.ObjectValue>` forms.
 Separate entrypoints distinguish run, spawn, PTY, lifecycle dry-run/dispatch and
 existing-container run/spawn/PTY; these map directly to the eight inventoried
 lifecycle ABI functions. Parameters are JSON text, experimental permission,
 the existing capture/spawn/PTY options and an exact phase wire string plus
-dry-run flag for lifecycle; no Dev public type is referenced from the main module.
+dry-run flag for lifecycle. The stable public facade does not expose Dev types.
 
 The precise internal method set is:
 
@@ -214,7 +228,8 @@ interface DevGateway {
 }
 ```
 
-These types are public only inside the qualified internal SPI package.
+These types may be Java-public for access between internal packages, but their
+package is unexported and they are absent from the supported public API.
 `DevAccess.cohort()` returns `CohortIdentity`; `DevAccess.borrow(Mxc)` returns
 `DevGateway`; `DevAccess.installAccessor(Function<Mxc, DevGateway>)` is the
 once-only initialization hook. A second installation fails rather than replacing
@@ -240,7 +255,7 @@ For this source baseline, `schemaSha256` is
 The two stable files are under upstream `schemas/stable/`; the development file
 is under `schemas/dev/`, each named `mxc-config.schema.<version>.json`.
 
-Implement the access seam with a once-installed main-module accessor: `Mxc`'s
+Implement the access seam with a once-installed same-module accessor: `Mxc`'s
 static initialization supplies a stateless method reference to `DevAccess` which
 can read its private engine. `DevAccess.borrow` invokes that accessor and checks
 the parent's open state. It does not keep a registry of client instances, create
@@ -263,6 +278,23 @@ remote W365 lifecycle are cataloged and excluded from Linux-local execution.
 Do not create synthetic IDs, successful state transitions or CLI workarounds.
 
 ## Compatibility and documentation acceptance
+
+The already published `io.github.izuloom.korda:mxc:0.1.0` is an immutable
+bootstrap release with `HelloWorld.greeting()` and `HelloWorld.main(String[])`.
+The [publication audit](../research/single-artifact-distribution.md) records its
+actual source and Maven Central contents; it is not a native SDK release.
+The first complete SDK is planned as `0.2.0`, subject to all acceptance gates and
+separate release authorization. Do not replace or republish `0.1.0`.
+
+The bootstrap `HelloWorld` type is deliberately removed in that next pre-1.0
+release. This is an explicit source/binary breaking transition, documented in
+release notes and the consumer guide; consumers of the greeting sample migrate
+to their own application and the `Mxc` examples. It is not retained as an SDK
+engine API. The new design catalog remains 86 types and 763 declarations, with
+API identity `0.2.0-design`. Its `RuntimeInfo.runtimeId()` component describes an
+internal platform identity, not a Maven classifier. The earlier unreleased
+`classifier()` draft is superseded; historical compilation evidence retains its
+original declaration digest and does not establish the changed signature.
 
 Stable public source/binary compatibility follows semantic SDK versioning after
 the first stable SDK release. A new record component, removed overload, changed

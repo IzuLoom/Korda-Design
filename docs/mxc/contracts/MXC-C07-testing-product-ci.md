@@ -1,6 +1,6 @@
 # MXC-C07 — Test evidence, product CI and release acceptance
 
-Revision: 1. Status: candidate. Product implementation and publication are not
+Revision: 2. Status: candidate. Product implementation and publication are not
 authorized. This contract defines future product gates; Design/Plan document CI
 does not execute them and cannot establish their success.
 
@@ -41,10 +41,10 @@ source-to-symbol/task/test mapping must account for every cataloged source row.
 
 | Family / task | Required positive assertions | Required negative/race assertions |
 | --- | --- | --- |
-| Foundation / MXC-FOUNDATION | Four-module reactor, Java 25 toolchains, named exports and dependency scopes | Wrong JDK, duplicate native implementations, private package access, mismatched Dev/main cohort |
+| Foundation / MXC-FOUNDATION | One publishable `modules/mxc` JAR, parent-free POM, unpublished root reactor, Java 25 toolchains, three named exports and dependency scopes | Wrong JDK, duplicate native implementations, private package access, additional Korda product artifacts or leaked root reactor POM |
 | Generator / MXC-ABI-GENERATOR | All 48 Linux exports, 23 constants, five struct layouts/20 offsets, four opaque types, callback and complete descriptors | Missing/extra/signature-drift export, Windows/test-support leak, wrong layout/target, nondeterministic regeneration |
 | Native / MXC-NATIVE-BUILD | Locked real source build on both target CPUs and release floor | Dirty/wrong source, unexpected features, forbidden host CPU codegen, newer GLIBC dependency, unsafe RPATH |
-| Loader / MXC-LOADER | Verified classified resources, unique cohort, secure extraction, repeat/concurrent load | Missing native-access permission, missing/duplicate runtime, wrong CPU/libc/hash/version, malicious paths/symlinks, writable override, partial extraction, multi-classloader conflict |
+| Loader / MXC-LOADER | Internally selected verified runtime resources, unique cohort, secure extraction, repeat/concurrent load | Missing native-access permission, missing/conflicting duplicate runtime, wrong CPU/libc/hash/version, malicious paths/symlinks, writable override, partial extraction, multi-classloader conflict |
 | Schema / MXC-SCHEMA | All 785 source rows mapped; exact version/presence/typed roundtrips; structural validation agrees with fixed draft-07 corpus | Unknown key/version, duplicate key, Unicode/NUL rules, integer/port boundaries, null/absence confusion, size/depth/number limits, regex/conditional branches |
 | API / MXC-API | Complete declaration/Javadoc catalog and immutable values | Extra public constructor/member, forbidden FFM/Jackson exposure, accidental record component change, mutable list/byte-array leak |
 | Errors / MXC-ERRORS | Every native status and all four optional detail strings, original failure plus cleanup information | Unknown status, null/empty distinction, partial errors, destructor failure paths, raw request/secret in automatic logging |
@@ -57,12 +57,12 @@ source-to-symbol/task/test mapping must account for every cataloged source row.
 | Container / MXC-CONTAINER | Real one-shot LXC name claim, persistence choices and teardown where supported | All unsupported local phase routes, stale/malformed IDs, duplicate name claim, fake success-shaped lifecycle |
 | Policy / MXC-POLICY | Exact files/network/environment mappings and helper parity | Unsafe grant normalization, merged ambient env, dropped deny, UI accept-and-ignore disguised as enforcement, silent fallback |
 | Telemetry / MXC-TELEMETRY | Six Linux not-applicable native controls and valid unused consent trampoline | Null presenter status 100, false Linux callback/collection claim, wrong not-applicable spelling/predicate, escaping Throwable in a separate callback fixture |
-| Dev / MXC-DEV | Exact three-version validation, typed Dev common/test field, explicit permission | Phase mismatch, implicit experimental permission, Windows/remote route execution, mixed main/Dev cohort |
+| Dev / MXC-DEV | Exact three-version validation, typed Dev common/test field, explicit permission | Phase mismatch, implicit experimental permission, Windows/remote route execution, implicit permission from bundled Dev classes or stale generated cohort identity |
 | JVM / MXC-JVM-TESTS | Genuine engine consumer execution with packaged resources in classpath and JPMS | Runtime/permission/tamper errors and all relevant process/security failures |
 | AOT / MXC-AOT | Fresh image build and execution with embedded complete metadata/resources, portable CPU target | Missing descriptor, accidental build-time native state, external metadata/agent dependence, mock-only success, missing permission |
 | Consumers / MXC-CONSUMERS | Independent Java and Kotlin idiomatic/full-shape consumers | Null argument/element, wrong typed containment, illegal sealed implementation, internal package access |
-| Packaging / MXC-PACKAGING | Fresh Maven cache, BOM with both classified identities, POM/source/Javadoc/notices | Version override mismatch, missing classifier/resource, undeclared ELF dependency, incomplete notice aggregation |
-| Compatibility / MXC-COMPATIBILITY | Fixed ABI/Schema/public API/native cohort comparisons | Unreviewed default or wire change, broad semver runtime acceptance, stale generation |
+| Packaging / MXC-PACKAGING | Fresh Maven cache with only `io.github.izuloom.korda:mxc`, both Linux bundles inside its main JAR, independent parent-free POM, source/Javadoc/notices | Extra product/parent/BOM/native dependency, missing or duplicate ZIP runtime entries, native bytes in sources/Javadoc, filtered binary, undeclared ELF dependency, incomplete notices |
+| Compatibility / MXC-COMPATIBILITY | Fixed ABI/Schema/public API/native cohort comparisons | Unreviewed default or wire change, broad semver runtime acceptance, stale generation, accidental claim of compatibility with the removed bootstrap HelloWorld API |
 | Documentation / MXC-CONSUMER-DOCS | Every executable example compiles, applicable examples run genuinely | False phase/GUI/network guarantee, uncaught cleanup ownership, insecure example fallback |
 | Release / MXC-RELEASE-ACCEPTANCE | All required matrix gates, reproducibility, reviewed local publish bundle | Skipped required lane, artifact drift after review, credentials/publication attempted without authorization |
 
@@ -119,6 +119,7 @@ The implementation performance task uses this fixed protocol:
 
 | Experiment | Fixed workload and reporting |
 | --- | --- |
+| Distribution footprint | Record the exact main/sources/Javadoc JAR byte sizes, each internal runtime tree's compressed/uncompressed native bytes, automatic AOT embedded resource totals and executable size, and cold/warm extraction cache usage; both runtime trees stay packaged, only the selected tree is extracted; no target-only image pruning or size result is assumed |
 | Native/JVM/AOT startup | Same pinned engine, backend and policy; empty command then 4 KiB output; 10 discarded warmups and 50 measured runs per mode; separate cold image/JVM startup from warmed client launch |
 | Binary throughput | Deterministic 1 MiB and 64 MiB sequences cycling all 256 bytes; stdout alone, stderr alone and concurrent streams; explicit truncate/drain or streaming when capture budget is smaller; 10 warmups and 30 measured runs |
 | Interactive input/output | 64 KiB ping-pong and continuous 16 MiB stdin with simultaneous 16 MiB on each output; verify checksums and no starvation before timing |
@@ -172,8 +173,10 @@ checks. Public API edits select signatures/consumers and their behavior owners;
 codec/schema edits select wire/policy/Dev/JVM/AOT consumers; ABI, native pin or
 loader changes select every actual native consumer and packaging; ownership/IO
 changes select concurrency, real functional and relevant security lanes; Dev-only
-authoring changes do not rebuild unrelated native Rust sources. Parent build and
-toolchain changes propagate to the affected reactor and packaging. A new check
+authoring changes do not rebuild unrelated native Rust sources. The product POM, aggregate reactor and
+toolchain changes propagate to the affected checks and packaging. A change to
+either bundled native target, its manifest or trust digest selects the one-JAR
+assembly, both-target inventory verification and downstream JVM/AOT consumers. A new check
 adds a registry entry, handler and real tests without rewriting the scheduler or
 YAML. Dependency deletion/rename cannot make a surviving consumer disappear.
 
@@ -193,6 +196,45 @@ for the portable acceptance lane; application-specific CPU optimization is an
 explicit deployment choice. No globally enabled shared-arena compiler workaround
 is part of the product build.
 
+## Migration from the existing product verification
+
+The [actual publication audit](../research/single-artifact-distribution.md)
+fixes the inspected Korda source and existing release workflow. Its successful
+Hello-only `0.1.0` release is useful publication evidence, but its current smoke
+shape cannot verify the future SDK. This migration is part of the planned
+product implementation; no product file, workflow, tag or release is changed by
+this research.
+
+| Existing surface | Required implementation result |
+| --- | --- |
+| `products.json` | Remains the sole product-to-package ownership catalog, with `mxc` owning exactly `["mxc"]`. Remove its Hello `smoke` expectation for the complete SDK. A missing smoke string never disables SDK verification. |
+| `modules/mxc/pom.xml` | Keeps its independent POM and development version scheme; removes the bootstrap `HelloWorld` `Main-Class`. This is a library JAR, with application entry points in independent consumer projects. |
+| `eng/ci/registry.py`, `checks.py`, `run.py` | Own all path, dependency, product-check selection and execution once. The `mxc` check family mandates its JVM/AOT/native/resource gates without inspecting whether a greeting string exists. |
+| Existing `scripts/ci` entry points | Migrate their implementation and tests to `eng/ci` and `eng/ci/tests`; keep only thin argument-compatible adapters for `plan`, `products`, `verification`, `product_release`, `check_release_pom`, `release_tag`, `release_notes` and `sync_product_choices`. Adapters locate the canonical implementation in their own checkout; they contain no second planner, registry, gate or release policy. |
+| Product `build.yml`, `ci.yml` and `release.yml` | Replace inline `jq`/shell scheduling, SDK `java -jar` and SDK `native-image -jar` with the canonical Python entry points. YAML wires checkout/events/matrices/permissions; Python owns selection and execution. |
+| `tests/consumer` entry points | Build applications against the sole product dependency; applications own `main` and run actual version/FFM/typed-negative checks and the required separate positive backend/security scenarios. Do not add a CLI solely to preserve the greeting smoke. |
+| Release-version materializer | Retains `0-SNAPSHOT` in source. Stamps the disposable candidate product POM before native manifest and trust generation; all identities derive from its effective version. |
+| Public artifact verification | Read back the main JAR, POM, sources and Javadoc and compare their exact bytes with the accepted candidate, then use the downloaded main JAR and its resolved normal dependencies in the independent consumer. Never attempt to execute the library JAR as an application. |
+| Existing `docs/releasing.md`, product overview and module/package documentation | Replace current Hello executable instructions and descriptions with the independent SDK consumer and readback process; retain the immutable 0.1.0 historical boundary and separate release authorization. |
+| Existing `CI / Verification` gate | Preserve the required gate identity while deriving required lane IDs/results from the single canonical plan. Missing/failed/skipped required lanes fail; the old Build/Rehearse/CodeQL name list cannot silently omit new native/AOT lanes. |
+| Release-control and sparse checkout | Include `eng/ci` as well as necessary adapters. Gate/release orchestration uses the trusted trigger's control code; checked-out product/tag bytes are data under test and cannot supply an alternate verification implementation. |
+
+A read-only replay of the already audited bootstrap may use its historical Hello
+checker only for `mxc:0.1.0` at source commit
+`26191a0c92f611b55055d427abee7ccc61aa5a7e`. It neither publishes nor changes those
+immutable bytes. An arbitrary tag's `smoke` field, absent profile, unexpected
+version or skipped job cannot select that legacy path for the new SDK. Test both
+trusted-control separation and attempted downgrade locally with controlled
+fixtures. Keep the existing tag/namespace/signing/readback protections when
+migrating their implementation, without acquiring permission to run publication
+or modify the product's protected release branches.
+
+The new task graph assigns one owner to the shared product metadata, descriptor,
+POM, workflow and canonical CI files. Domain tasks request changes through that
+owner instead of creating a second per-feature pipeline. Historical source facts
+above do not override the current Design/Plan branch restriction or authorize
+any operation on `main`.
+
 ## Release and independent review gates
 
 Before a release candidate can be called implementation-complete, independently
@@ -202,8 +244,14 @@ Design commit. Run full JVM/AOT/backend/CPU/floor gates against the same artifac
 cohort that is inspected and signed; do not swap a post-test rebuild into the
 bundle. Preserve MIT and transitive native/Java notices, source/Javadoc artifacts,
 POM metadata, SBOM/provenance, deterministic build inputs and exact file hashes.
-Maven Central namespace/provisioning and external staging/publication require
-separate authorization. All local candidate checks run with upload disabled.
+The namespace and immutable Hello-only `0.1.0` publication are evidenced by the
+[publication audit](../research/single-artifact-distribution.md); the planned
+complete SDK `0.2.0` is not published by this task. External staging/publication
+requires separate authorization. All local candidate checks run with upload disabled. The reviewed local release
+bundle contains one product GAV and its standard metadata/attachments, never a
+second Korda parent, BOM, Dev or platform artifact. CI verifies the same main-JAR
+digest across both Linux acceptance lanes. Windows additions in a future release
+use this same coordinate and need their own gates before support is claimed.
 
 Research completion, consumer compilation, default-O2 AOT mechanism success,
 documentation CI and a merged planning PR each prove their own narrow claim.

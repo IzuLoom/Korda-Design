@@ -1,6 +1,12 @@
 # MXC-C04 — Exact Schema mapping and Linux security
 
-Revision: 2. Status: candidate. Product implementation is not authorized.
+Revision: 3. Status: candidate. Product implementation is not authorized.
+
+Revision 3 places stable and Dev generated code in the same `modules/mxc`
+product. One generator emits nonconflicting private packages under
+`target/generated-sources/mxc-schema/` and `target/generated-sources/mxc-schema-dev/`
+relative to that module, compiled into its single JAR. No Schema/codec module is
+published. The accepted schemas, validation budgets and security rules are unchanged.
 
 Revision 2 clarifies the distinct complete-document budgets already recorded in
 the public API catalog. Public signatures and the accepted source schemas are

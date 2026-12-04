@@ -4,7 +4,7 @@
   "contracts": [
     {
       "id": "MXC-C01",
-      "version": 1,
+      "version": 2,
       "title": "Architecture and public Java API",
       "status": "candidate",
       "evidence": [
@@ -17,7 +17,7 @@
     },
     {
       "id": "MXC-C02",
-      "version": 2,
+      "version": 3,
       "title": "Native ABI, generated bindings and library loading",
       "status": "candidate",
       "evidence": [
@@ -30,7 +30,7 @@
       "dependencies": [
         {
           "id": "MXC-C01",
-          "version": 1
+          "version": 2
         }
       ]
     },
@@ -49,17 +49,17 @@
       "dependencies": [
         {
           "id": "MXC-C01",
-          "version": 1
+          "version": 2
         },
         {
           "id": "MXC-C02",
-          "version": 2
+          "version": 3
         }
       ]
     },
     {
       "id": "MXC-C04",
-      "version": 2,
+      "version": 3,
       "title": "Exact Schema mapping and Linux security",
       "status": "candidate",
       "evidence": [
@@ -72,13 +72,13 @@
       "dependencies": [
         {
           "id": "MXC-C01",
-          "version": 1
+          "version": 2
         }
       ]
     },
     {
       "id": "MXC-C05",
-      "version": 2,
+      "version": 3,
       "title": "GraalVM Native Image and automatic FFM configuration",
       "status": "candidate",
       "evidence": [
@@ -91,7 +91,7 @@
       "dependencies": [
         {
           "id": "MXC-C02",
-          "version": 2
+          "version": 3
         },
         {
           "id": "MXC-C03",
@@ -99,14 +99,14 @@
         },
         {
           "id": "MXC-C04",
-          "version": 2
+          "version": 3
         }
       ]
     },
     {
       "id": "MXC-C06",
-      "version": 2,
-      "title": "Maven modules, runtime bundles and release acceptance",
+      "version": 3,
+      "title": "Single Maven artifact, internal runtime bundles and release acceptance",
       "status": "candidate",
       "evidence": [
         "source_audited",
@@ -118,17 +118,17 @@
       "dependencies": [
         {
           "id": "MXC-C02",
-          "version": 2
+          "version": 3
         },
         {
           "id": "MXC-C05",
-          "version": 2
+          "version": 3
         }
       ]
     },
     {
       "id": "MXC-C07",
-      "version": 1,
+      "version": 2,
       "title": "Testing, resource costs and product CI",
       "status": "candidate",
       "evidence": [
@@ -139,11 +139,11 @@
       "dependencies": [
         {
           "id": "MXC-C01",
-          "version": 1
+          "version": 2
         },
         {
           "id": "MXC-C02",
-          "version": 2
+          "version": 3
         },
         {
           "id": "MXC-C03",
@@ -151,15 +151,15 @@
         },
         {
           "id": "MXC-C04",
-          "version": 2
+          "version": 3
         },
         {
           "id": "MXC-C05",
-          "version": 2
+          "version": 3
         },
         {
           "id": "MXC-C06",
-          "version": 2
+          "version": 3
         }
       ]
     }

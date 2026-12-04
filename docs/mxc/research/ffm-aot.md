@@ -10,6 +10,17 @@ These results do not establish successful sandboxed workload execution on the re
 
 The normative decisions are [MXC-C02](../contracts/MXC-C02-abi-binding-loader.md), [MXC-C05](../contracts/MXC-C05-native-image.md), and [MXC-C06](../contracts/MXC-C06-maven-distribution.md). The [native ABI manifest](../manifests/native-abi.json) owns the exact public symbol inventory.
 
+The later distribution revision places Stable/Dev code and both native runtime
+trees in the one `io.github.izuloom.korda:mxc` JAR. It does not change the tested
+C ABI, FFM descriptors, arena rules or explicit application native-access
+permission. The new metadata location is
+`META-INF/native-image/io.github.izuloom.korda/mxc/`; automatic resource metadata
+includes both bundled Linux targets, with only the detected runtime extracted
+and loaded. The historical probes below are unchanged evidence, not newly run
+single-JAR product tests. See [the distribution audit](single-artifact-distribution.md)
+for the current repository/Hello publication and revised packaging boundary.
+
+
 ## Primary evidence and compared mechanisms
 
 | Mechanism | Source-backed assessment | Decision |
@@ -180,6 +191,6 @@ For E-FFM-01, regenerate the controlled C fixture with a native allocation count
 | POSIX nonblocking IO | JVM and default-`-O2` AOT mechanism passed. | Complete public stream/state machine and prior-pending-signal tests. |
 | Positive isolated workload | `blocked_host`, exact denial preserved. | Provisioned backend host; real security and lifecycle tests. |
 | AArch64 and minimum-distribution image | `not_run`. | Native execution on each declared release target. |
-| Packaged/JPMS consumers | Separately reported in [Maven research](maven-ecosystem.md). | Complete production module/codec/resource negative matrix. |
+| Packaged/JPMS consumers | Historical separated-artifact probes in [Maven research](maven-ecosystem.md); current topology audit in [single-artifact research](single-artifact-distribution.md). | Complete single-product-JAR, both-runtime, module/codec/resource negative matrix. |
 
 No benchmark conclusion is drawn from probe image size, one build duration, or a small byte transfer. Performance budgets require a separately specified workload, warmup, repetitions, memory accounting, and backend conditions. The measured probes resolve architecture mechanisms while leaving those product acceptance obligations explicit.

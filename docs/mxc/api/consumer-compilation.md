@@ -2,9 +2,26 @@
 
 Evidence level: **consumer_compiled**. Product implementation is not authorized.
 
+## Distribution amendment and evidence boundary
+
+This record preserves the declaration identity and **two-module** experiment
+performed before MXC-C01 revision 2. The current contract publishes one module
+and renames the unpublished `RuntimeInfo.classifier()` component to
+`runtimeId()`. The old successful 763-symbol run is not evidence that this revised
+catalog or its one-JAR packaging was tested on Java 25/Kotlin. The original
+recipe and outcomes below remain historical, rather than being silently relabeled.
+
+The [single-artifact audit](../research/single-artifact-distribution.md) records
+the bounded current packaging/signature checks and any unavailable toolchain or
+network prerequisites. Product task MXC-CONSUMERS must regenerate the complete
+current catalog into one module, compile every declaration and independent
+consumer on the selected Java 25/Kotlin baseline, and repeat Javadoc and negative
+encapsulation cases before acceptance. Stable and Dev consumers each require only
+`io.github.izuloom.korda.mxc`; the old separate Dev module is not a current input.
+
 ## Result and scope
 
-The exact prospective API in [public-api.json](public-api.json) compiled as two
+The then-current prospective API, preserved by the historical digest below, compiled as two
 separate declaration-only Java 25 modules. Independent Java and Kotlin consumers
 then referenced **all 763 catalog symbols across 86 public types**, including
 record constructors/accessors/value methods, enum constants and generated enum
@@ -90,15 +107,22 @@ fixture bodies so their current Javadoc was also checked. Both stable and Dev
 unchanged; this refresh does not implement or verify those behaviors. The original
 full consumer compilation suite was not repeated for prose-only changes.
 
-## Reproduction from the formal catalog
+## Reproduction of the historical experiment
 
 Choose a new local experiment directory outside both formal repositories. Obtain
 the exact JDK, Kotlin compiler and JSpecify artifact above. Do not add generated
 declarations, consumers, logs or JARs to either repository or upload them as
 Actions artifacts.
 
-The catalog is sufficient to regenerate declaration fixtures without selecting
-new APIs. Use this mechanical procedure:
+For the original result, read `docs/mxc/api/public-api.json` from the immutable
+Design commit `8eb6737ca90fc00a0343dd4c393ea1e0f6abf8c6` and verify the historical
+declaration digest above before generating anything. The current catalog has
+declaration digest `17aa1f6c4191d237b67a6669e843d0f7e22c6d0dcab8347708d314b7c380261e`
+and must not be substituted while claiming to reproduce the old result. For
+current product acceptance, use the current catalog and C01's single module in
+steps 1 and 4; MXC-CONSUMERS owns that separate acceptance gate.
+
+The pinned catalog is sufficient to regenerate declarations mechanically:
 
 1. Group rows by `owner`; type rows give the exact kind, name, generic parameters,
    superclass, interfaces, permits clause and record component list. Nest types
