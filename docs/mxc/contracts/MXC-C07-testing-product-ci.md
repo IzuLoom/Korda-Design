@@ -1,6 +1,6 @@
 # MXC-C07 — Test evidence, product CI and release acceptance
 
-Revision: 2. Status: candidate. Product implementation and publication are not
+Revision: 3. Status: candidate. Product implementation and publication are not
 authorized. This contract defines future product gates; Design/Plan document CI
 does not execute them and cannot establish their success.
 
@@ -43,7 +43,7 @@ source-to-symbol/task/test mapping must account for every cataloged source row.
 | --- | --- | --- |
 | Foundation / MXC-FOUNDATION | One publishable `modules/mxc` JAR, parent-free POM, unpublished root reactor, Java 25 toolchains, three named exports and dependency scopes | Wrong JDK, duplicate native implementations, private package access, additional Korda product artifacts or leaked root reactor POM |
 | Generator / MXC-ABI-GENERATOR | All 48 Linux exports, 23 constants, five struct layouts/20 offsets, four opaque types, callback and complete descriptors | Missing/extra/signature-drift export, Windows/test-support leak, wrong layout/target, nondeterministic regeneration |
-| Native / MXC-NATIVE-BUILD | Locked real source build on both target CPUs and release floor | Dirty/wrong source, unexpected features, forbidden host CPU codegen, newer GLIBC dependency, unsafe RPATH |
+| Native / MXC-NATIVE-BUILD | Locked real source build and matching-CPU Linux execution for both targets | Dirty/wrong source, unexpected features, forbidden host CPU codegen, unrecorded or unsatisfied ELF dependency, unsafe RPATH |
 | Loader / MXC-LOADER | Internally selected verified runtime resources, unique cohort, secure extraction, repeat/concurrent load | Missing native-access permission, missing/conflicting duplicate runtime, wrong CPU/libc/hash/version, malicious paths/symlinks, writable override, partial extraction, multi-classloader conflict |
 | Schema / MXC-SCHEMA | All 785 source rows mapped; exact version/presence/typed roundtrips; structural validation agrees with fixed draft-07 corpus | Unknown key/version, duplicate key, Unicode/NUL rules, integer/port boundaries, null/absence confusion, size/depth/number limits, regex/conditional branches |
 | API / MXC-API | Complete declaration/Javadoc catalog and immutable values | Extra public constructor/member, forbidden FFM/Jackson exposure, accidental record component change, mutable list/byte-array leak |
@@ -68,8 +68,11 @@ source-to-symbol/task/test mapping must account for every cataloged source row.
 
 ## Real Linux security and functional matrix
 
-Required release lanes are x86_64 and AArch64 on the accepted Ubuntu 24.04/glibc
-2.39/OpenSSL 3 baseline, with JVM and Native Image in each. Bubblewrap and LXC
+Required Linux lanes are x86_64 and AArch64, with JVM and Native Image in each.
+Ubuntu 24.04 is an example runner; any Linux distribution satisfying the produced
+binary and backend prerequisites is eligible. Record actual distribution, kernel,
+CPU, libc and OpenSSL versions. Do not require a distribution-name match or
+an additional Ubuntu/minimum-image execution gate. Bubblewrap and LXC
 are tested separately; unprivileged and privileged LXC configurations are not
 interchangeable evidence. Provision host capability profiles explicitly and
 record bwrap/LXC/network helper/kernel/AppArmor versions and state. The SDK never
@@ -240,7 +243,7 @@ any operation on `main`.
 Before a release candidate can be called implementation-complete, independently
 verify C01–C07 agree, all public declarations and source dispositions have an
 implementation and executed case, and the Plan points to the exact accepted
-Design commit. Run full JVM/AOT/backend/CPU/floor gates against the same artifact
+Design commit. Run full JVM/AOT/backend/CPU and actual binary-compatibility gates against the same artifact
 cohort that is inspected and signed; do not swap a post-test rebuild into the
 bundle. Preserve MIT and transitive native/Java notices, source/Javadoc artifacts,
 POM metadata, SBOM/provenance, deterministic build inputs and exact file hashes.
