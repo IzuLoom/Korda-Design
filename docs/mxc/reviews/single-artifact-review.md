@@ -9,8 +9,10 @@ product/release evidence in [the publication audit](../research/single-artifact-
 The Microsoft MXC source baseline remains
 `c66201839d63cae2239db5e92f1f1d6076cf5181`.
 
-The amended contracts are C01 revision 2, C02 revision 3, C03 revision 1,
-C04 revision 3, C05 revision 3, C06 revision 3 and C07 revision 2. C03 ownership,
+The original single-artifact amendment used C01 revision 2, C02 revision 3,
+C03 revision 1, C04 revision 3, C05 revision 3, C06 revision 3 and C07 revision 2.
+The later E-SINGLE-02 runtime finding advances only C05 to revision 4 and its
+registry dependencies: each resource needs both unnamed and named registrations. C03 ownership,
 cancellation and IO behavior is unchanged; the registry updates its dependency
 revisions. Every contract remains a candidate and product implementation and
 publication remain unauthorized. Generic repository mechanisms in AGENTS are
@@ -54,7 +56,10 @@ expected failure of the old accessor, and simulated unsupported/missing-resource
 cases. It used Java 21 text markers and does not prove Java 25/Kotlin full-catalog,
 FFM, Native Image, AArch64 or isolated workload behavior. The fresh-cache Maven
 lifecycle failed at plugin resolution because the local JVM could not resolve
-Maven Central; the observed restriction was recorded without repeated attempts.
+Maven Central; that E-SINGLE-01 attempt is historical. The later user-requested
+[E-SINGLE-02 retry](../research/single-artifact-jvm-aot.md) records the successful
+proxy/trust correction and new real-native single-JAR results separately. The
+new evidence does not grant product implementation or release authority.
 
 Seven local Schema-only fixtures additionally checked both valid Linux runtime
 identities, rejection of the old `classifier` field, a mismatched target triple,
@@ -72,6 +77,47 @@ and both runtime format Schemas. `git diff --check` also passed. These are
 documentation results, not native-product acceptance. Remote PR and merged-push run identities are recorded in
 Plan's canonical handoff after they actually occur. No probe source, generated
 class, downloaded artifact, raw log or binary is a repository deliverable.
+
+## E-SINGLE-02 retry and resource-correction review
+
+The actual Java 25 retry resolved Maven's direct-DNS and downloaded-JDK trust
+prerequisites with supported per-process proxy settings and the existing system
+CA store. Separate empty producer/consumer caches passed before the native
+executables were built. This is new evidence, not a rewrite of E-SINGLE-01.
+
+The initial unqualified-only resource metadata passed classpath Native Image,
+but its JPMS image compiled and then failed to locate the packaged manifest.
+A separate reviewer confirmed the cause in the exact GraalVM SubstrateVM source
+commit `db58d6521e3030e12eb3a26bfb1a92f0123c6de9` and the installed toolchain:
+omitted module means `ALL_UNNAMED`. C05 revision 4 now requires paired unnamed/
+named resource entries, deduplicated by module and path. C06/C07 registry inputs
+advance to that revision without changing their technical responsibilities.
+
+The corrected main JAR SHA-256 is
+`0e69e9af97fc0ae5ca9f7ef02171ba86c858fdc9b8aac7937cae023d2a1a5fc9`.
+A ZIP-entry byte comparison found only `reachability-metadata.json` changed
+from the initial native JAR. The corrected cohort passed both new empty-cache
+Maven builds, both JVM launches, the actual Native Build Tools Maven classpath
+image build/run, and the direct named-module image build/run. Both images use
+ordinary `-O2 -march=compatibility` without the shared-arena workaround.
+The independent fixture review compared all 48 Java descriptors against the
+ABI manifest and 15 metadata identities, ownership/free paths, static upcall
+signature, module identity and runtime initialization. It also corrected two
+probe telemetry expectations to the exact upstream raw-string/JSON distinction
+before the accepted runs; no upstream or production source was modified.
+
+[E-SINGLE-02](../research/single-artifact-jvm-aot.md) records the exact initial
+failure, final results, binary/tool identities, reconstruction and scope.
+The AArch64 entry remains a text marker; the small probe API and bounded
+extractor do not become full catalog, Kotlin, target-floor, security, concurrent
+loader or isolated-workload acceptance. The static Linux consent stub was
+accepted but never invoked, as required by upstream behavior.
+
+The retry's local `python3 eng/ci/run.py --all` passed all eight document checks,
+including 48 real temporary-Git self-tests, after the C05/index correction.
+The final reviewed diff contains formal research, contracts and evidence links;
+no experiment source, generated binding, cache, JAR, native binary or raw log is
+included. Actual PR and merged-push results are recorded by Plan after integration.
 
 ## Remaining product acceptance
 

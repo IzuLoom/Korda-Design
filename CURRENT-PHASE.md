@@ -49,6 +49,14 @@ only HelloWorld and no MXC native engine. It stays immutable; `0.2.0` is the
 planned full SDK version, not a release performed or authorized here. Its explicit
 bootstrap API removal and current declaration evidence boundary are documented.
 
+The later [Java 25 retry](docs/mxc/research/single-artifact-jvm-aot.md) resolves
+the transient Maven environment prerequisite using per-process proxy and system
+CA configuration. It also exposed a real JPMS Native Image resource omission:
+compilation succeeded but the executable could not read its bundled manifest.
+C05 revision 4 corrects the metadata generator to emit both unnamed and named
+module resource registrations in the same JAR. The exact original failure and
+subsequent build/run outcomes are recorded separately in E-SINGLE-02.
+
 ## Actual evidence and its limits
 
 | Evidence | Observed result |
@@ -59,6 +67,7 @@ bootstrap API removal and current declaration evidence boundary are documented.
 | Nonblocking POSIX IO | Binary data, backpressure, captured errno/variadic calls, cancellation and EPIPE mechanisms passed on JVM/AOT |
 | Actual upstream PTY bridge | Six Rust/JVM/portable-O2 AOT comparisons reproduced premature-finalizer truncation and verified the drain-before-finalize order; this is transport-fixture evidence, not isolation |
 | Historical independent Maven consumers | Former split-artifact classpath/JPMS native loading and automatic AOT metadata/resources passed on the recorded x86_64 host; this does not prove the revised single-JAR product |
+| Current single-JAR retry | E-SINGLE-02 passed separate cold-cache Java 25 Maven producer/consumer builds and actual classpath/JPMS JVM plus default-O2 portable Native Image runs against the same JAR. C05 revision 4 fixes the observed named-module resource omission. One real x86_64 library and one AArch64 marker establish a bounded mechanism, not full two-native-target product acceptance. |
 | Historical Java/Kotlin declarations | Fourteen consumer/Javadoc cases met expected outcomes, including five intentional compilation failures; the former two-module layout and `classifier()` digest predate the current amendment |
 | Static Schema mechanism | Three actual schemas generated 1,108 predicates; 191 selected cases agreed with a draft-07 oracle on JVM/AOT; not every field/branch has product runtime acceptance |
 | Documentation CI | Formal records, references and Git routing are checked locally/remotely; actual PR/run identities are in Plan's handoff |

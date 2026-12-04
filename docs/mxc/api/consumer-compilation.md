@@ -12,8 +12,11 @@ catalog or its one-JAR packaging was tested on Java 25/Kotlin. The original
 recipe and outcomes below remain historical, rather than being silently relabeled.
 
 The [single-artifact audit](../research/single-artifact-distribution.md) records
-the bounded current packaging/signature checks and any unavailable toolchain or
-network prerequisites. Product task MXC-CONSUMERS must regenerate the complete
+the bounded current packaging/signature checks. The later
+[E-SINGLE-02 retry](../research/single-artifact-jvm-aot.md) resolves the Maven
+network prerequisite and adds bounded Java 25 real-native packaging evidence;
+its small probe declarations do not compile this entire catalog or Kotlin.
+Product task MXC-CONSUMERS must regenerate the complete
 current catalog into one module, compile every declaration and independent
 consumer on the selected Java 25/Kotlin baseline, and repeat Javadoc and negative
 encapsulation cases before acceptance. Stable and Dev consumers each require only

@@ -16,6 +16,10 @@ Hello example and actual Maven publication. The immutable `0.1.0` publication is
 a bootstrap example, not a completed MXC SDK. Its inspection and any new local
 single-artifact mechanism observations are recorded in
 [single-artifact distribution research](single-artifact-distribution.md).
+The subsequent [Java 25 cold-cache and real-native retry](single-artifact-jvm-aot.md)
+records new single-JAR evidence separately from E-PACK-01 through E-PACK-06 below.
+The former DNS restriction is no longer an unresolved prerequisite for this
+research host; the recorded per-process proxy/trust configuration preserves TLS.
 
 [MXC-C06](../contracts/MXC-C06-maven-distribution.md) is the normative coordinate,
 runtime-format, dependency, platform-floor, version and publication contract.
