@@ -1,6 +1,6 @@
 # MXC-C07 — Test evidence, product CI and release acceptance
 
-Revision: 4. Status: candidate. Product implementation and publication are not
+Revision: 5. Status: candidate. Product implementation and publication are not
 authorized. This contract defines future product gates; Design/Plan document CI
 does not execute them and cannot establish their success.
 
@@ -94,6 +94,22 @@ evidence on the applicable host profile. A missing prerequisite for a required
 outcome leaves that outcome pending. Report deferred profile-specific cases
 individually and retain their original release requirements. Promotion and
 release require the complete matrix below and their separate authorization.
+
+An ordinary `mxc` GitHub-hosted package job runs every selected check and
+every case available on its runner. An independent control must demonstrate
+the specific runner permission that prevents a backend case from starting.
+Record the profile, observation and unexecuted assertions. Continue compiling
+and running the remaining JVM, Native Image, packaging and backend cases,
+including backend-independent cases when every backend is unavailable.
+Build both cohorts from the same immutable reviewed product source and record
+each build's own JAR and loaded-library digests. Host-specific native linking
+can produce different bytes. Qualify each permission-limited case by exercising
+the exact local JAR on the local Linux host, reusing its digest for local JVM
+and Native Image runs. Attribute observations only to the bytes tested. Without
+that local evidence the affected outcome remains pending. An incorrect result
+on a runnable case, failed preparation or missing prerequisite still requires
+its own failure or blocked disposition. Explicit full checks retain their
+complete registered scope.
 
 ## Real Linux security and functional matrix
 
