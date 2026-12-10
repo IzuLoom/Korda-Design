@@ -1,6 +1,6 @@
 # MXC-C06 — Single Maven artifact, embedded runtimes, and release acceptance
 
-Revision: 4. Scope: Linux. Status: design candidate. Product implementation and publication are not authorized by this research contract. The future Maven SDK release version is not this contract revision.
+Revision: 5. Scope: Linux. Status: design candidate. Product implementation and publication are not authorized by this research contract. The future Maven SDK release version is not this contract revision.
 
 ## Coordinate and module responsibilities
 
@@ -52,8 +52,8 @@ intentional nullable values are explicit. Consumers and Kotlin nullability
 analysis receive the annotation metadata without requiring a JSpecify execution
 framework. MXC-C01 owns the consumer/nullness gate.
 
-Both `linux-x86_64` and `linux-aarch64` runtime resources ship inside each complete
-SDK JAR only after both targets pass their individual release gates. These names
+Both `linux-x86_64` and `linux-aarch64` runtime resources belong in every complete
+SDK JAR. Each target must pass its individual gates before release. These names
 are internal `runtimeId` values, not Maven classifiers or user configuration.
 The SDK detects the OS/architecture, checks the applicable libc/ELF/dependency
 requirements, and extracts and loads only the matching runtime. An application
@@ -169,7 +169,18 @@ The producer sequence is fixed: build/verify each native target; assemble its fi
 
 ## Native build and system dependency policy
 
-The acceptance platform is Linux, as clarified by the user on 2026-12-04. Ubuntu 24.04 is an example CI host, not a required distribution or an additional acceptance gate. GNU/Linux x86_64 and AArch64 remain the two current runtime targets. Build and execute each target on a matching CPU and record the actual distribution, kernel, CPU, libc and dynamic-library versions. A working Debian host is eligible for Linux evidence. Cross-compilation remains build evidence rather than matching-AArch64 execution evidence.
+The acceptance platform is Linux, as clarified by the user on 2026-12-04. Ubuntu 24.04 is an example CI host, not a required distribution or an additional acceptance gate. GNU/Linux x86_64 and AArch64 remain the two current runtime targets. For release or promotion, build both targets, execute each on a matching CPU and record the actual distribution, kernel, CPU, libc and dynamic-library versions. A working Debian host is eligible for Linux evidence. Cross-compilation remains build evidence rather than matching-AArch64 execution evidence.
+
+The current local integration on the `mxc` branch requires both real native
+builds and both verified ELF and manifest inventories in the single candidate
+JAR. Execute the host-matching library, ordinary JVM consumers and Native
+Image consumers on the available Linux host. Use the same candidate JAR digest
+for classpath and JPMS. Record both runtime digests and identify the one used
+for execution. The other architecture can satisfy this integration stage
+through cross-build and binary inspection. Matching-host execution for that
+architecture remains part of release or promotion. The
+[C07 local Linux profile](MXC-C07-testing-product-ci.md#current-local-linux-integration)
+defines how to record backend capability and outstanding checks.
 
 Ubuntu's [24.04 release notes](https://documentation.ubuntu.com/release-notes/24.04/) document glibc 2.39 and restricted unprivileged user namespaces under AppArmor; its [OpenSSL package notice](https://ubuntu.com/security/notices/USN-6663-3) documents the OpenSSL 3 line. Therefore an Ubuntu version match alone does not prove Bubblewrap is operational. A provisioned test/deployment host must have an appropriate backend security profile and namespace capabilities. The SDK reports the observed denial and never globally disables AppArmor or user-namespace restrictions to turn a probe green.
 
@@ -361,7 +372,7 @@ Document CI is separate and never substitutes for these future product lanes. Py
 | Packaging | Product POM, loader, embedded-runtime layout, metadata | One product GAV, parent-free fresh-cache resolution, both runtime inventories, classpath/module path, automatic AOT resources, sources/Javadoc exclusions, tamper negatives. |
 | Release | Release input changes | Full accepted matrix, exact versions, notices, signatures, reproducibility, unpublished bundle validation. |
 
-Changed dependencies propagate to their consumers and deduplicate checks. Native and AOT lanes do not run for an unrelated prose correction. A PR that changes the native ABI cannot pass solely because a documentation schema and a Java unit test pass. Both Linux architectures require native execution rather than a cross-compile claim.
+Changed dependencies propagate to their consumers and deduplicate checks. Native and AOT lanes do not run for an unrelated prose correction. A PR that changes the native ABI cannot pass solely because a documentation schema and a Java unit test pass. Release and promotion require matching-CPU native execution on both supported architectures.
 
 ## Implementation deliverables
 

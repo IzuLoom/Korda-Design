@@ -1,6 +1,6 @@
 # MXC-C07 — Test evidence, product CI and release acceptance
 
-Revision: 3. Status: candidate. Product implementation and publication are not
+Revision: 4. Status: candidate. Product implementation and publication are not
 authorized. This contract defines future product gates; Design/Plan document CI
 does not execute them and cannot establish their success.
 
@@ -43,7 +43,7 @@ source-to-symbol/task/test mapping must account for every cataloged source row.
 | --- | --- | --- |
 | Foundation / MXC-FOUNDATION | One publishable `modules/mxc` JAR, parent-free POM, unpublished root reactor, Java 25 toolchains, three named exports and dependency scopes | Wrong JDK, duplicate native implementations, private package access, additional Korda product artifacts or leaked root reactor POM |
 | Generator / MXC-ABI-GENERATOR | All 48 Linux exports, 23 constants, five struct layouts/20 offsets, four opaque types, callback and complete descriptors | Missing/extra/signature-drift export, Windows/test-support leak, wrong layout/target, nondeterministic regeneration |
-| Native / MXC-NATIVE-BUILD | Locked real source build and matching-CPU Linux execution for both targets | Dirty/wrong source, unexpected features, forbidden host CPU codegen, unrecorded or unsatisfied ELF dependency, unsafe RPATH |
+| Native / MXC-NATIVE-BUILD | Locked real source builds for both targets, with matching-CPU execution as required by the integration or release profile | Dirty/wrong source, unexpected features, forbidden host CPU codegen, unrecorded or unsatisfied ELF dependency, unsafe RPATH |
 | Loader / MXC-LOADER | Internally selected verified runtime resources, unique cohort, secure extraction, repeat/concurrent load | Missing native-access permission, missing/conflicting duplicate runtime, wrong CPU/libc/hash/version, malicious paths/symlinks, writable override, partial extraction, multi-classloader conflict |
 | Schema / MXC-SCHEMA | All 785 source rows mapped; exact version/presence/typed roundtrips; structural validation agrees with fixed draft-07 corpus | Unknown key/version, duplicate key, Unicode/NUL rules, integer/port boundaries, null/absence confusion, size/depth/number limits, regex/conditional branches |
 | API / MXC-API | Complete declaration/Javadoc catalog and immutable values | Extra public constructor/member, forbidden FFM/Jackson exposure, accidental record component change, mutable list/byte-array leak |
@@ -66,9 +66,38 @@ source-to-symbol/task/test mapping must account for every cataloged source row.
 | Documentation / MXC-CONSUMER-DOCS | Every executable example compiles, applicable examples run genuinely | False phase/GUI/network guarantee, uncaught cleanup ownership, insecure example fallback |
 | Release / MXC-RELEASE-ACCEPTANCE | All required matrix gates, reproducibility, reviewed local publish bundle | Skipped required lane, artifact drift after review, credentials/publication attempted without authorization |
 
+## Current local Linux integration
+
+For the current local `mxc` milestone, execute the host-matching product on one
+available Linux host. This profile governs the matching-CPU clauses of C02, C05
+and C06 and the matrix below for this milestone. Record distribution, kernel,
+CPU, libc, dynamic dependencies, actual backend configuration and execution
+identity. Build and inspect both pinned Linux native resources, including
+their ELF machine, dependencies, exports and manifest hashes. Record the
+single candidate JAR SHA-256 used by ordinary JVM and Native Image consumers
+in classpath and JPMS modes, and the native resource hash each mode loaded.
+Record the other resource's build and inspection evidence separately.
+
+Run each applicable positive, negative, concurrency and resource assertion
+on the current host. A behavior that needs isolation requires a successful
+real backend launch. A policy denial requires an allowed control with the
+same backend, identity and relevant policy conditions. Execute each available
+requested backend profile. Keep Bubblewrap, unprivileged LXC and privileged
+LXC results distinct. If a particular profile or assertion lacks a kernel,
+tool or privilege prerequisite, record the attempted check or prerequisite
+observation, the affected behavior and the condition for retesting. Continue
+independent checks. An actual failure on a runnable profile remains a failure,
+including a Java/upstream parity mismatch.
+
+A component passes this local milestone when its required outcomes have actual
+evidence on the applicable host profile. A missing prerequisite for a required
+outcome leaves that outcome pending. Report deferred profile-specific cases
+individually and retain their original release requirements. Promotion and
+release require the complete matrix below and their separate authorization.
+
 ## Real Linux security and functional matrix
 
-Required Linux lanes are x86_64 and AArch64, with JVM and Native Image in each.
+For release and promotion, required Linux lanes are x86_64 and AArch64, with JVM and Native Image in each.
 Ubuntu 24.04 is an example runner; any Linux distribution satisfying the produced
 binary and backend prerequisites is eligible. Record actual distribution, kernel,
 CPU, libc and OpenSSL versions. Do not require a distribution-name match or
@@ -252,8 +281,8 @@ The namespace and immutable Hello-only `0.1.0` publication are evidenced by the
 complete SDK `0.2.0` is not published by this task. External staging/publication
 requires separate authorization. All local candidate checks run with upload disabled. The reviewed local release
 bundle contains one product GAV and its standard metadata/attachments, never a
-second Korda parent, BOM, Dev or platform artifact. CI verifies the same main-JAR
-digest across both Linux acceptance lanes. Windows additions in a future release
+second Korda parent, BOM, Dev or platform artifact. Release CI verifies the same main-JAR
+digest across both Linux architecture lanes. Windows additions in a future release
 use this same coordinate and need their own gates before support is claimed.
 
 Research completion, consumer compilation, default-O2 AOT mechanism success,
