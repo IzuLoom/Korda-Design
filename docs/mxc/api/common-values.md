@@ -2,7 +2,7 @@
 
 [API index and common rules](types-and-members.md) | [Exact catalog](public-api.json)
 
-This prospective Linux-only member reference is a design, not implemented product source. Every declaration inherits its catalog semantic policy and exact per-symbol Javadoc. Records explicitly override value methods where defensive copies, array content equality or redaction require it.
+Every declaration inherits its catalog semantic policy and Javadoc. Records explicitly override value methods where defensive copies, array content equality or redaction require it.
 
 
 ### io.github.izuloom.korda.mxc.config.Containment
@@ -11,7 +11,7 @@ This prospective Linux-only member reference is a design, not implemented produc
 public sealed interface Containment permits Containment.Process, Containment.Bubblewrap, Containment.Lxc
 ```
 
-Closed authoring selection for the Linux-local SDK; Process resolves to Bubblewrap, never to a weaker host execution path.
+Closed authoring selection for local isolation. Process resolves to Bubblewrap on Linux, Seatbelt on macOS, and ProcessContainer on Windows.
 
 **Validation:** Non-null and immutable-value rules apply.
 
@@ -19,7 +19,7 @@ Closed authoring selection for the Linux-local SDK; Process resolves to Bubblewr
 
 | Public member | Required behavior |
 | --- | --- |
-| `public static Containment.Process process()` | Returns the default Linux selection; serializes containment process. |
+| `public static Containment.Process process()` | Returns the default OS-native selection and serializes containment `process`. |
 | `public static Containment.Bubblewrap bubblewrap()` | Returns an explicit Bubblewrap selection. |
 | `public static Containment.Lxc lxc(String distribution, String release)` | Returns an explicit LXC selection without allocating a container. |
 
@@ -29,7 +29,7 @@ Closed authoring selection for the Linux-local SDK; Process resolves to Bubblewr
 public record Process() implements Containment
 ```
 
-Abstract OS-native process containment; resolves to Bubblewrap on Linux.
+OS-native process containment resolves to Bubblewrap on Linux, Seatbelt on macOS, and ProcessContainer on Windows.
 
 **Validation:** Non-null and immutable-value rules apply.
 
@@ -742,7 +742,7 @@ Immutable stable 1.0.0 Linux request authoring value with complete common fields
 | `public int hashCode()` | Returns the structural hash corresponding to equals, using array content where applicable. |
 | `public String toString()` | Returns a diagnostic type/shape summary without environment values, input/output bytes, JSON contents or raw native messages. |
 | `public String commandLine()` | Exact upstream commandLine; Java does not add an extra shell or tokenize/requote it. |
-| `public Containment containment()` | Default Process, which resolves to Bubblewrap on Linux. |
+| `public Containment containment()` | Default Process, which resolves to the platform's process containment backend. |
 | `public Optional<String> containerId()` | Optional caller-selected container identifier; native validates syntax and backend meaning. |
 | `public Optional<Path> workingDirectory()` | Optional exact working directory; no automatic canonicalization. |
 | `public Environment environment()` | Default backend environment; replacement and overlay preserve ordered entries. |
@@ -776,7 +776,7 @@ Mutable stable request builder with explicit omission methods.
 | Public member | Required behavior |
 | --- | --- |
 | `public ContainerRequest.Builder commandLine(String commandLine)` | Sets commandLine. Exact upstream commandLine; Java does not add an extra shell or tokenize/requote it. |
-| `public ContainerRequest.Builder containment(Containment containment)` | Sets containment. Default Process, which resolves to Bubblewrap on Linux. |
+| `public ContainerRequest.Builder containment(Containment containment)` | Sets containment. Default Process, which resolves to the platform's process containment backend. |
 | `public ContainerRequest.Builder containerId(String containerId)` | Sets containerId. Optional caller-selected container identifier; native validates syntax and backend meaning. |
 | `public ContainerRequest.Builder omitContainerId()` | Resets containerId to omission, without changing other fields. |
 | `public ContainerRequest.Builder workingDirectory(Path workingDirectory)` | Sets workingDirectory. Optional exact working directory; no automatic canonicalization. |

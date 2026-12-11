@@ -1,6 +1,6 @@
 # MXC-C06 — Single Maven artifact, embedded runtimes, and release acceptance
 
-Revision: 6. Scope: Linux distribution and macOS arm64 qualification. Status: design candidate. Product implementation and publication are not authorized by this research contract. The future Maven SDK release version is not this contract revision.
+Revision: 7. Scope: Linux x86_64, macOS arm64 and Windows x64. Status: design candidate. The Maven SDK release version is independent of this contract revision.
 
 ## Coordinate and module responsibilities
 
@@ -26,7 +26,7 @@ inspection is recorded in [single-artifact research](../research/single-artifact
 | `modules/mxc/pom.xml` | `io.github.izuloom.korda:mxc`, packaging `jar` | Independent POM with its own version, dependencies, pinned plugins, and publication metadata; no project parent. |
 | `modules/mxc/src/main/java/` | JPMS module `io.github.izuloom.korda.mxc` in that JAR | Stable and Dev declarations, private loader/owners/diagnostics, static codecs and FFM bindings. |
 | `modules/mxc/target/native-runtime/<runtimeId>/` | Internal build output only | Verified native files and the complete per-target manifest before Java compilation. |
-| `modules/mxc/target/generated-resources/runtime/` | Resources in the same main JAR | Both runtime trees and the trust audit catalog; copied without filtering. |
+| `modules/mxc/target/generated-resources/runtime/` | Resources in the same main JAR | Candidate runtime trees and the trust audit catalog, copied without filtering. |
 | Root `pom.xml` | Private reactor only | Aggregation and repository orchestration; installation and deployment skipped, not inherited by the product POM. |
 | `eng/generate`, `eng/native`, `eng/ci` | Not published | Binding/schema generation, native builds and build orchestration. |
 | `tests/consumer`, `tests/integration` | Not published | Independent JVM, Kotlin, module-path, and Native Image applications. |
@@ -52,10 +52,10 @@ intentional nullable values are explicit. Consumers and Kotlin nullability
 analysis receive the annotation metadata without requiring a JSpecify execution
 framework. MXC-C01 owns the consumer/nullness gate.
 
-Both `linux-x86_64` and `linux-aarch64` runtime resources belong in every complete
+`linux-x86_64`, `macos-aarch64` and `windows-x86_64` belong in the complete
 SDK JAR. Each target must pass its individual gates before release. These names
 are internal `runtimeId` values, not Maven classifiers or user configuration.
-The SDK detects the OS/architecture, checks the applicable libc/ELF/dependency
+The SDK detects the OS/architecture, checks the applicable binary and dependency
 requirements, and extracts and loads only the matching runtime. An application
 does not declare an OS profile, BOM import, platform detector plugin, native
 package, Rust toolchain or C compiler. Maven resolves the one ordinary JAR; the
@@ -67,13 +67,6 @@ A classpath application uses that same product JAR. Both modes retain the single
 Java native-access permission described by MXC-C02. The optional administrator-
 provided expanded runtime directory remains an advanced deployment mechanism
 with the same compiled trust checks, not another Maven consumption requirement.
-
-Future Windows support adds reviewed runtime identities, native files, platform
-loading/security rules and acceptance gates inside the same coordinate and JPMS
-module. It does not introduce another public artifact or consumer classifier.
-This Linux contract rejects Windows, musl and unsupported architectures today;
-no Windows implementation or behavior is authorized or implied by that extension
-policy.
 
 ## Version and publication identity
 
@@ -104,7 +97,7 @@ private repository or local reactor installed. The product POM therefore contain
 concrete versions and complete dependency metadata, with no unresolved inherited
 properties. Standard third-party dependencies are allowed and recorded.
 
-## macOS arm64 qualification cohort
+## Qualification cohorts
 
 Use the same GAV and JPMS module for local qualification. The macOS bundle has
 runtime ID `macos-aarch64`, target `aarch64-apple-darwin` and shared library
@@ -113,16 +106,23 @@ Mach-O minimum deployment version in `libc.minimumVersion`. Apply the C02 trust
 and extraction checks to this bundle. Generate the C05 named and unnamed
 resource registrations for each runtime present in the candidate.
 
-The local macOS-only candidate contains that one bundle. A combined candidate
-contains the macOS bundle and both Linux bundles. In each case the compiled
-trust table and audit catalog cover exactly the bundled runtimes. Distinguish
-these local artifacts by digest and use separate local Maven repositories for
-different artifacts with the same version. The existing Linux cohort contains
-both Linux bundles. C07 defines matching-host execution for each profile.
+The Windows bundle has runtime ID `windows-x86_64`, Rust target
+`x86_64-pc-windows-msvc` and shared library `native/mxc_ffi.dll`. Use `win32` in
+`libc.family` and record the Windows OS compatibility floor in `minimumVersion`.
+The x64 DLL producer's Windows floor is `10.0`. Inspect the actual PE machine,
+imports and dependencies. Runtime imports use the `runtime.pe` probe ID.
+Record OS build and backend availability separately from this binary floor.
+
+A local qualification JAR may contain just the matching `linux-x86_64`,
+`macos-aarch64` or `windows-x86_64` runtime. A combined JAR can contain a subset or
+all of these profiles. Generate the compiled trust table and audit catalog from
+exactly the bundled runtime trees. Distinguish local artifacts by digest and use
+separate local Maven repositories for different artifacts with the same version.
+C07 defines matching-host execution for each profile and the release matrix.
 
 ## Runtime manifest and paths
 
-The Linux cohort uses this layout for both accepted Linux runtimes:
+The Linux x86_64 cohort uses this layout:
 
 ```text
 META-INF/korda-mxc/<runtimeId>/runtime.json
@@ -142,9 +142,9 @@ META-INF/native-image/io.github.izuloom.korda/mxc/reachability-metadata.json
 | `sdkVersion` | Exact Maven version string | Version of the complete single-artifact SDK. |
 | `nativeVersion` | Exact MXC package version string | Expected `mxc_version()` response. |
 | `upstreamCommit` | Forty lowercase hexadecimal digits | Source commit used to build the native engine. |
-| `runtimeId` | `linux-x86_64`, `linux-aarch64` or `macos-aarch64` | Internal resource and target identity. |
-| `targetTriple` | Exact Rust target triple | `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu` or `aarch64-apple-darwin`, matching the runtime ID. |
-| `libc` | Object with `family` and `minimumVersion` | Measured and accepted runtime libc floor; it is not guessed from a build-host label. |
+| `runtimeId` | `linux-x86_64`, `macos-aarch64` or `windows-x86_64` | Internal resource and target identity. |
+| `targetTriple` | Exact Rust target triple | `x86_64-unknown-linux-gnu`, `aarch64-apple-darwin` or `x86_64-pc-windows-msvc`, matching the runtime ID. |
+| `libc` | Object with `family` and `minimumVersion` | Verified platform compatibility floor, with `glibc`, `libSystem` or `win32` according to the target. |
 | `abiManifestSha256` | Sixty-four lowercase hexadecimal digits | Fingerprint of the canonical ABI manifest used for this binary. |
 | `nativeFeatures` | Unique, sorted array of strings | Native Cargo features; production excludes `test-support` and unnecessary Windows features. |
 | `files` | Nonempty array of file descriptors | Every bundled native file and required helper. |
@@ -155,7 +155,7 @@ A file descriptor contains `path`, `role`, `sha256`, and `executable`. `path` is
 
 A system dependency descriptor contains `backend`, `component`, `requirement`, and `probe`. The backend is `runtime`, `bubblewrap`, or `lxc`; `probe` is a known internal probe ID, never a shell command obtained from an artifact. It describes an observable requirement such as an executable version, kernel feature, or configured service. It must distinguish unavailable, present but prohibited by host policy, and operational states. A notice descriptor contains `component`, `version`, `licenseExpression`, `noticePath`, and `sourceUrl`. SPDX expressions are used only when the actual dependency license has been verified.
 
-The parser additionally rejects duplicate object keys, duplicate file paths, unsorted/repeated native features, unknown probe IDs, conflicting runtimeId/triple pairs, and notices whose `noticePath` is not a declared `notice` file. Require exactly one shared-library entry at the target path, `native/libmxc_ffi.so` on Linux or `native/libmxc_ffi.dylib` on macOS. Validate the accepted libc floor, exact identity pairing, and every referenced file hash. A JSON Schema pass cannot perform these archive/semantic checks and is not sufficient for loading. Unknown manifest fields are rejected at format revision 1; a format extension requires a reviewed compatible parser/version change.
+The parser additionally rejects duplicate object keys, duplicate file paths, unsorted/repeated native features, unknown probe IDs, conflicting runtimeId/triple pairs, and notices whose `noticePath` is not a declared `notice` file. Require exactly one shared-library entry at the target path, `native/libmxc_ffi.so` on Linux, `native/libmxc_ffi.dylib` on macOS or `native/mxc_ffi.dll` on Windows. Validate the compatibility floor, exact identity pairing, and every referenced file hash. A JSON Schema pass cannot perform these archive/semantic checks and is not sufficient for loading. Unknown manifest fields are rejected at format revision 1; a format extension requires a reviewed compatible parser/version change.
 
 The format remains version 1 because no production runtime manifest has been
 released. This candidate revision replaces the old `classifier` field with
@@ -181,20 +181,18 @@ Generate a package-private `RuntimeExpectations` Java constant table from the sa
 
 The producer sequence is fixed: build/verify each native target; assemble its files and complete manifest under `modules/mxc/target/native-runtime/<runtimeId>/`; hash those final manifest bytes; generate the Java expectations under `modules/mxc/target/generated-sources/runtime/` and copy the verified resource trees and the audit catalog under `modules/mxc/target/generated-resources/runtime/`; compile/package the one SDK JAR; then verify that exact artifact from an independent consumer. Native files may be reused only through a verified cache keyed by source, lockfile, compiler/target/features and build-image identity. A Java-only change does not require recompiling unchanged Rust, but the exact release manifests/catalog must still be regenerated together. This order is implemented by `eng/native/` and `eng/generate/`; do not make core compilation race the runtime manifest writers or create a Maven dependency cycle.
 
-`ClientOptions.runtimeDirectory` accepts only the already expanded selected runtime bundle described by MXC-C02 and is checked against this compiled trust table. It is not an unchecked native-library path and is not a configurable extraction root. The ordinary default is the private XDG cache location and exact permission/atomic-publish algorithm in MXC-C02.
+`ClientOptions.runtimeDirectory` accepts only the already expanded selected runtime bundle described by MXC-C02 and is checked against this compiled trust table. The ordinary default uses a private platform cache and the verification and atomic-publish algorithm in MXC-C02.
 
 ## Linux native build and system dependency policy
 
-Ubuntu 24.04 is an example CI host, not a required distribution or an additional acceptance gate. GNU/Linux x86_64 and AArch64 form the Linux cohort. For release or promotion, build both targets, execute each on a matching CPU and record the actual distribution, kernel, CPU, libc and dynamic-library versions. A working Debian host is eligible for Linux evidence. Cross-compilation remains build evidence rather than matching-AArch64 execution evidence.
+Any compatible GNU/Linux x86_64 distribution is eligible. Record the actual
+distribution, kernel, CPU, libc and dynamic-library versions.
 
-The current local integration on the `mxc` branch requires both real native
-builds and both verified ELF and manifest inventories in the single candidate
-JAR. Execute the host-matching library, ordinary JVM consumers and Native
-Image consumers on the available Linux host. Use the same candidate JAR digest
-for classpath and JPMS. Record both runtime digests and identify the one used
-for execution. The other architecture can satisfy this integration stage
-through cross-build and binary inspection. Matching-host execution for that
-architecture remains part of release or promotion. The
+Local Linux integration on `mxc` requires the pinned x86_64 native build and
+its verified ELF and manifest inventory in the candidate JAR. Execute the
+host-matching library, ordinary JVM consumers and Native Image consumers on the
+available Linux x86_64 host. Use the same candidate JAR digest for classpath and
+JPMS and record the library digest used for execution. The
 [C07 local Linux profile](MXC-C07-testing-product-ci.md#current-local-linux-integration)
 defines how to record backend capability and outstanding checks.
 
@@ -208,7 +206,7 @@ For the first-release baseline, pass no additional `mxc_ffi` feature arguments a
 
 Produce each runtime on a documented Linux build image. Inspect ELF machine, `DT_NEEDED`, symbol versions, RPATH/RUNPATH, required exports, and test-only exports. Runtime minimum glibc/other shared-library requirements are derived from the produced files and checked against the actual Linux execution host. Do not claim execution on an older libc or another CPU that was not tested. A successful matching-CPU Linux execution counts without an additional Ubuntu or minimum-image test.
 
-The main product JAR supplies the MXC engine for both supported targets. The measured local debug build additionally resolves OpenSSL 3 (`libssl.so.3` and `libcrypto.so.3`), `libgcc_s.so.1`, libc, and the host OpenSSL's transitive zlib/zstd dependencies. These observations are not a portability floor; the release-build dependency inspection determines the exact supported distribution requirements. It does not install system packages or reconfigure the host. Bubblewrap, user namespaces, seccomp, networking helper programs, and the LXC service/privilege stack remain explicit backend requirements where upstream requires them. Backend initialization must preserve upstream denial and policy warnings. Unavailable isolation cannot turn into an ordinary `ProcessBuilder` execution of the workload.
+The main product JAR supplies the Linux x86_64 MXC engine. The measured local debug build additionally resolves OpenSSL 3 (`libssl.so.3` and `libcrypto.so.3`), `libgcc_s.so.1`, libc, and the host OpenSSL's transitive zlib/zstd dependencies. These observations are not a portability floor; the release-build dependency inspection determines the exact supported distribution requirements. It does not install system packages or reconfigure the host. Bubblewrap, user namespaces, seccomp, networking helper programs, and the LXC service/privilege stack remain explicit backend requirements where upstream requires them. Backend initialization must preserve upstream denial and policy warnings. Unavailable isolation cannot turn into an ordinary `ProcessBuilder` execution of the workload.
 
 Linux musl is not claimed by the GNU-target runtime bundle. It is recorded as unsupported by the selected binary format until a distinct upstream-compatible build and complete JVM/AOT/backend acceptance exist. This is a distribution limit within Linux, not an assertion that FFM or Java intrinsically cannot work with musl.
 
@@ -282,7 +280,7 @@ not execute this revised one-JAR distribution. Preserve that evidence and its
 boundaries in [historical Maven research](../research/maven-ecosystem.md); the
 current repository/publication inspection and any new single-artifact probes
 belong to [single-artifact research](../research/single-artifact-distribution.md).
-A passing Hello consumer does not satisfy an engine, both-runtime or isolated
+A passing Hello consumer does not satisfy an engine, runtime inventory or isolated
 execution gate.
 
 Set a deterministic `project.build.outputTimestamp`, deterministic archive entry ordering, stable generated-source ordering, and source-prefix remapping for native debug metadata. Run two builds from fresh directories and compare outputs; reproducible JAR output does not prove reproducible native binaries. [Maven reproducible-build guidance](https://maven.apache.org/guides/mini/guide-reproducible-builds.html) describes the standard artifact comparison approach.
@@ -297,7 +295,7 @@ The packaging owner maintains the product-level
 target-specific notices with its native files under `target/native-runtime/`;
 the trust-generation step copies that verified tree into generated resources.
 Native binaries and generated release manifests never become maintained source
-resources. Notice aggregation follows the complete distributed bytes: both
+resources. Notice aggregation follows the complete distributed bytes. All
 embedded native targets need their applicable notices even when the application
 loads only one target. A standalone Native Image application has its own
 distribution obligations for the resources it embeds.
@@ -306,7 +304,7 @@ The inspected Jackson Core 3.3.0 JAR also contains bundled/derived code notices.
 
 The JDK, GraalVM, jextract, cbindgen, Maven, and C compiler are build tooling. They are not bundled inside the product JAR. A generated application binary has its own runtime/license obligations and must be tested with the chosen GraalVM distribution. Do not equate Oracle GraalVM distribution terms with Community Edition terms.
 
-The future product release records source SHA, Cargo lockfile hash, generated ABI hash, artifact hashes, compiler versions, target image digest, system dependency floor, and licenses. Its SBOM format is **CycloneDX 1.6 JSON**; SPDX remains the license-expression syntax, not an undecided alternative BOM format. The release set contains a Java dependency SBOM for the one public product and one native dependency SBOM per target, preserving target-specific dependency identity rather than flattening both native builds into an ambiguous graph.
+The future product release records source SHA, Cargo lockfile hash, generated ABI hash, artifact hashes, compiler versions, target image digest, system dependency floor, and licenses. Its SBOM format is **CycloneDX 1.6 JSON**. SPDX identifies license expressions. The release set contains a Java dependency SBOM for the one public product and one native dependency SBOM per target.
 
 Use `org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeBom` on `modules/mxc/pom.xml`
 for `target/release/sbom/maven-product.cdx.json` in the release assembly. Configure
@@ -325,9 +323,8 @@ Use `cargo-cyclonedx` **0.5.10**, source commit
 production features, lockfile and target as the native build. Its
 [pinned CLI](https://github.com/CycloneDX/cyclonedx-rust-cargo/blob/769fa7dc5d23ac39d58b3c198421f7bd48d2ef5f/cargo-cyclonedx/src/cli.rs)
 accepts `--describe binaries --format json --spec-version 1.6 --target <triple>`.
-Select the `mxc_ffi` cdylib output and fail on a missing/duplicate subject; stage
-it as `target/release/sbom/native-linux-x86_64.cdx.json` or
-`native-linux-aarch64.cdx.json`. Use already resolved offline Cargo dependencies,
+Select the `mxc_ffi` cdylib output and fail on a missing/duplicate subject. Stage
+it as `target/release/sbom/native-<runtimeId>.cdx.json`. Use already resolved offline Cargo dependencies,
 verify the lockfile before and after generation, and fail on mutation. Do not
 use `--all-features`, include unrelated workspace tools, or count development
 dependencies as shipped engine dependencies. The upstream README's older list
@@ -338,13 +335,13 @@ optional top-level native BOM `serialNumber` before deterministic serialization.
 Keep all component/dependency identities, hashes and license fields intact.
 Validate every staged document against the official fixed CycloneDX 1.6 JSON
 Schema with locally pinned references and compare complete dependency sets to
-resolved Maven/Cargo inputs. The release provenance records the three BOM hashes
+resolved Maven/Cargo inputs. The release provenance records all SBOM hashes
 and their exact artifact/target association; these sidecars do not become a new
 Maven product module or a dependency-management BOM. The Java SBOM subject must be
 `io.github.izuloom.korda:mxc` at the release version; reject private reactor/test
 subjects and attach each native SBOM to its runtimeId and exact embedded file
-hash in the release provenance. Native ELF system dependencies remain separately recorded
-by the runtime manifest because a Cargo BOM does not discover every system DSO.
+hash in the release provenance. The runtime manifest separately records system
+dependencies discovered in the native binary and required by its supported backends.
 License completeness still requires notice review; a generator is not a license
 approval service. These SBOM tools were source-reviewed, not run as a product
 release in this research.
@@ -380,16 +377,16 @@ Document CI is separate and never substitutes for these future product lanes. Py
 | --- | --- | --- |
 | Java API | Public Java/model/codec/product-POM changes | Java 25 compilation, Javadoc, independent Java/Kotlin consumer, compatibility comparison. |
 | Generation / ABI | Rust pin, manifest, cbindgen/jextract config | Exact header/symbol/layout/descriptor reconciliation and drift negatives. |
-| Native build | Upstream pin, target toolchain, features | Both accepted Linux target binaries, dependency/ELF/license inspection. |
+| Native build | Upstream pin, target toolchain, features | Production binaries for the selected target set with format, dependency and license inspection. |
 | JVM unit | Owners, codec, loader, concurrency | Cleanup/error/cancellation state tests, without claiming backend execution. |
 | JVM integration | ABI, runtime, engine, policy paths | Real production MXC behavior on provisioned backend hosts. |
 | Native Image | API, FFM, codec, resources, loader, metadata | Fresh consumer executable with no JVM fallback and full scenario execution. |
 | Linux security | Backend, policy, filesystem, network changes | Requested isolation and deny rules remain effective; no silent fallback. |
-| Packaging | Product POM, loader, embedded-runtime layout, metadata | One product GAV, parent-free fresh-cache resolution, both runtime inventories, classpath/module path, automatic AOT resources, sources/Javadoc exclusions, tamper negatives. |
+| Packaging | Product POM, loader, embedded-runtime layout, metadata | One product GAV, parent-free fresh-cache resolution, candidate runtime inventories, classpath/module path, automatic AOT resources, sources/Javadoc exclusions, tamper negatives. |
 | Release | Release input changes | Full accepted matrix, exact versions, notices, signatures, reproducibility, unpublished bundle validation. |
 
-Changed dependencies propagate to their consumers and deduplicate checks. Native and AOT lanes do not run for an unrelated prose correction. A PR that changes the native ABI cannot pass solely because a documentation schema and a Java unit test pass. Release and promotion require matching-CPU native execution on both supported architectures.
+Changed dependencies propagate to their consumers and deduplicate checks. A native ABI change selects packaging, the target ABI lane and affected JVM/AOT consumers. Release and promotion require native execution for the complete target set on their matching hosts.
 
 ## Implementation deliverables
 
-The corresponding Plan tasks must retain the private reactor/wrapper and one independent `modules/mxc` product; implement the versioned runtime manifest parser and automatic internal target selection; implement a verified extractor and loader; assemble both native trees inside the main JAR; embed AOT metadata; create separate independent one-dependency consumers; implement product CI classification; and define a local-only publication rehearsal that rejects extra Korda artifacts or an unresolved private parent. Every task remains `planned_candidate` with `implementation_authorized: false` in this research phase.
+The corresponding Plan tasks must retain the private reactor/wrapper and one independent `modules/mxc` product; implement the versioned runtime manifest parser and automatic internal target selection; implement a verified extractor and loader; assemble selected native trees inside the main JAR; embed AOT metadata; create separate independent one-dependency consumers; implement product CI classification; and define a local-only publication rehearsal that rejects extra Korda artifacts or an unresolved private parent.

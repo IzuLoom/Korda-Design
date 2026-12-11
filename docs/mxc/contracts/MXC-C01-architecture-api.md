@@ -1,10 +1,10 @@
 # MXC-C01 — Architecture and public API
 
-Revision: 2. Status: candidate. Product implementation is not authorized.
+Revision: 3. Status: candidate.
 
 ## Product boundary
 
-Korda.Mxc is a Java 25 Linux SDK over Microsoft's existing Rust engine and C ABI.
+Korda.Mxc is a Java 25 SDK over Microsoft's existing Rust engine and C ABI.
 Ordinary JVM execution and GraalVM Native Image are equal product targets.
 Kotlin is an independently compiled consumer of the Java API; no Kotlin runtime,
 DSL, QML or ORM implementation belongs to this product. There is no JNI/C++ bridge,
@@ -33,7 +33,7 @@ and deploy disabled; it is not a parent dependency of the product POM.
 | Stable API and policy values | Public packages `io.github.izuloom.korda.mxc` and `.config` |
 | Experimental typed/exact-JSON API | Public package `io.github.izuloom.korda.mxc.dev`, with the existing explicit permission and borrowed-client rules |
 | FFM, loader, ownership, IO, codecs and Dev access seam | Unexported implementation packages under the same module |
-| Matched native runtimes and manifests | Internal resources `META-INF/korda-mxc/<runtimeId>/` for `linux-x86_64` and `linux-aarch64` |
+| Matched native runtimes and manifests | Internal resources `META-INF/korda-mxc/<runtimeId>/` for `linux-x86_64`, `macos-aarch64` and `windows-x86_64` |
 | FFM/AOT/resource configuration | Dependency-local metadata under `META-INF/native-image/io.github.izuloom.korda/mxc/` |
 
 The module exports exactly the three public packages above. No internal package
@@ -42,9 +42,10 @@ is needed. Classpath consumers have the same supported API boundary even though
 JPMS encapsulation is not active there. Presence of Dev classes never enables
 experimental execution. Platform selection is internal SDK behavior; consumers
 supply no platform classifier, product BOM or separate native/Dev dependency.
-Future Windows support extends the resource inventory and internal dispatch of
-this same coordinate after its own design and execution acceptance; this revision
-ships no Windows support and grants no Windows implementation authority.
+The macOS arm64 and Windows x64 qualification profiles use this same coordinate.
+C04 specifies Linux-local request semantics. C07 governs which behaviors can be
+claimed for each platform. Platform diagnostics report the intersection of
+actual native capability and implemented SDK routes.
 
 Tests, `eng/generate`, `eng/native`, `eng/ci` and consumer projects are private
 repository infrastructure. Generated bindings, codecs, trust constants and
@@ -121,7 +122,7 @@ Defaults are specified once and tested at both public and wire levels:
 
 | Setting | Default |
 | --- | --- |
-| Containment | `process`, resolving to Bubblewrap on Linux |
+| Containment | `process`, resolving to Bubblewrap on Linux, Seatbelt on macOS, and ProcessContainer on Windows |
 | Environment and optional policy fields | Upstream backend default/absence; no Java ambient environment merge |
 | Request execution timeout | Absent, meaning upstream no limit; explicit zero is also upstream no limit |
 | Spawn stdio | Pipes; inherited stdio requires explicit `SpawnOptions` and is unsupported by LXC |
@@ -276,6 +277,11 @@ detail. Remaining malformed/unknown prefixes can preserve actual native errors.
 One-shot LXC persistence does not create a general lifecycle API. Windows and
 remote W365 lifecycle are cataloged and excluded from Linux-local execution.
 Do not create synthetic IDs, successful state transitions or CLI workarounds.
+
+On Windows, exact Dev authoring can reach the local routes supported by the
+native build and host. Run platform, schema and phase validation before native
+dispatch. Qualification under C07 establishes which local backend operations
+are available for the tested DLL and host.
 
 ## Compatibility and documentation acceptance
 

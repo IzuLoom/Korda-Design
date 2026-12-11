@@ -4,7 +4,7 @@ Korda.Mxc is a planned Java 25 SDK over Microsoft's MXC Rust engine and C ABI.
 It uses FFM, supports the ordinary JVM and GraalVM Native Image, and is intended
 for Maven distribution through the sole product coordinate
 `io.github.izuloom.korda:mxc`, with native resources selected inside one JAR.
-The current research and acceptance scope is Linux.
+The acceptance profiles cover GNU/Linux x86_64, macOS arm64 and Windows x64.
 
 This branch contains research, specifications, and documentation infrastructure.
 It does not contain the production SDK, generated bindings, native binaries, or

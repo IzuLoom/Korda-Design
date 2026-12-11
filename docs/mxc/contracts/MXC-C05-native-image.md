@@ -1,6 +1,6 @@
 # MXC-C05 — GraalVM Native Image and automatic FFM configuration
 
-Revision: 4. Scope: Linux. Status: design candidate with executable mechanism and real-MXC ABI evidence; the complete product matrix remains a separate acceptance gate. Contract revision is independent of the future SDK release version.
+Revision: 5. Scope: Linux x86_64, macOS arm64 and Windows x64. Status: design candidate with historical Linux mechanism and real-MXC ABI evidence. Contract revision is independent of the future SDK release version.
 
 ## Runtime architecture
 
@@ -16,7 +16,7 @@ An additional packaged x86_64 consumer was actually compiled with `-O2 -march=co
 
 ## Metadata generation and placement
 
-The sole `io.github.izuloom.korda:mxc` JAR contains both Stable/Dev code, both accepted Linux runtime trees, and this one metadata directory:
+The sole `io.github.izuloom.korda:mxc` JAR contains Stable/Dev code, its inventoried runtime trees, and this metadata directory:
 
 ```text
 META-INF/native-image/io.github.izuloom.korda/mxc/native-image.properties
@@ -25,7 +25,7 @@ META-INF/native-image/io.github.izuloom.korda/mxc/reachability-metadata.json
 
 The metadata is generated from the reviewed native ABI and POSIX adapter signatures. At the MXC-only baseline, 48 Linux functions collapse to 15 distinct downcall descriptors. Counts alone do not prove coverage: the gate compares every function's canonical descriptor, options, and generated method type. POSIX descriptors extend this set; their `captureCallState` and variadic options are part of identity and cannot be dropped during deduplication.
 
-Every downcall uses canonical C type names. Pointers are `void*`; `u16` uses the `short` carrier with unsigned range validation in Java; `usize` uses `size_t`; `isize` uses `long` on the accepted LP64 targets. Callback target layouts and pointer bounds must agree with the Java descriptor while preserving the ABI carrier.
+Every downcall uses canonical C type names. Pointers are `void*`; `u16` uses the `short` carrier with unsigned range validation in Java; `usize` uses `size_t`; `isize` uses `long` on LP64 and `long long` for the Windows x64 FFM descriptor. Callback target layouts and pointer bounds must agree with the Java descriptor while preserving the ABI carrier.
 
 The consent-request C ABI rejects a null presenter before applying its non-Windows result. Therefore the internal Linux path that calls this function allocates a valid static upcall trampoline, even though the upstream Linux implementation does not invoke it. Register that exact static method in `foreign.directUpcalls` with return `int` and parameters `void*`, `void*`. The stub and its context live through the synchronous native call. Every `Throwable` is caught at the trampoline and converted to `MXC_TELEMETRY_CONSENT_PRESENTER_ERROR`; none can unwind through C. A test checks both null-presenter rejection and zero invocations of a valid presenter on Linux.
 
@@ -39,7 +39,14 @@ The nonblocking fd adapter uses libc directly through FFM. It remains internal a
 
 The metadata spelling is `options.captureCallState: true` and `options.firstVariadicArg: 2`. The variable name `errno` belongs in Java's linker option; it is not a list in the JSON metadata. A function's descriptor lists the actual C arguments only, even though the resulting Java method handle also has the capture-buffer parameter. The current GraalVM FFM documentation specifies these option encodings.
 
-`pollfd`, `sigset_t`, constants, and all relevant sizes/alignments are derived from pinned Linux system headers and verified by a C probe for each runtime target. Do not assume the glibc `sigset_t` layout applies to another libc. The adapter uses confined arenas on its owner thread and a bounded `poll` interval; it does not use shared arenas, expose OS fds publicly, or inject fds into private JDK classes.
+`pollfd`, `sigset_t`, constants, and all relevant sizes/alignments are derived from pinned target system headers and verified by a C probe for each applicable POSIX target. Do not assume the glibc `sigset_t` layout applies to another libc. The adapter uses confined arenas on its owner thread and a bounded `poll` interval; it does not use shared arenas, expose OS fds publicly, or inject fds into private JDK classes.
+
+For Windows x64, reconcile Foreign Function and Memory descriptors for the MXC
+exports and the Windows SDK calls that the loader and process IO use. Each
+native call exercised after image build must use metadata shipped in the JAR.
+Verify that the actual GraalVM distribution, the MSVC x64 compiler and the
+Windows SDK can compile and link both independent consumers, then run those
+executables on native Windows x64 and verify the expected DLL identity.
 
 ## Initialization and native loading
 
@@ -61,20 +68,18 @@ No blanket `--add-opens`, private-JDK reflection, or JNI configuration is requir
 
 ## Resources and JSON
 
-The same main JAR contains `META-INF/korda-mxc/expected-runtimes.json` and
-both `META-INF/korda-mxc/linux-x86_64/` and
-`META-INF/korda-mxc/linux-aarch64/` runtime trees. Generate resource entries from
+The same main JAR contains `META-INF/korda-mxc/expected-runtimes.json` and the
+runtime trees selected for the C06 artifact. Generate resource entries from
 the final package inventory for their manifests, libraries, notices and any
 declared helpers, plus the product's distribution notices. Do not use an
 unrestricted classpath-resource glob. The metadata directory above is packaged
 once; there are no independent SDK/runtime metadata JARs or consumer-selected
 native classifiers.
 
-The selected mechanism intentionally embeds all currently supported runtime
-resources into a Native Image executable. At runtime the same internal
+The selected mechanism embeds every runtime resource from the candidate JAR
+into a Native Image executable. At runtime the same internal
 OS/architecture detector and verified extractor used by the JVM select exactly
-one tree. The other target remains an unused embedded resource; it is neither
-extracted, linked nor loaded. This increases executable/resource size, but keeps
+one tree. Other embedded runtimes remain resources. This increases executable/resource size, but keeps
 the same one-dependency experience with deterministic automatic metadata in
 classpath and JPMS modes. The jar size and per-target native byte totals are
 reported by packaging/performance gates; do not claim target-only image pruning.
@@ -102,7 +107,7 @@ for JPMS consumption. For example:
 ```
 
 Apply that pair to every inventoried manifest, native library, helper and notice,
-including both supported runtime families and the audit/distribution resources.
+including every bundled runtime and the audit/distribution resources.
 Deduplicate by `(module-or-unnamed, resource-path)`, never resource path alone.
 Both entries live in the same product-owned metadata file; applications do not
 choose configuration, add a resource JAR or declare another dependency. An
@@ -147,13 +152,17 @@ The product owner model uses operation/owner-thread confined arenas and a proces
 | Same fixture as Native Image | Executable FFM mechanisms and metadata under a recorded compiler configuration. | All product API or backend behavior. |
 | Real MXC ABI smoke | Exact native version; every Linux descriptor resolves; all struct offsets; real errors/cleanup/platform responses. | Successful isolated workload execution on an unavailable backend. |
 | Real POSIX fixture on JVM/AOT | Errno capture, variadic fcntl, poll/write backpressure, SIGPIPE handling, owner close. | Correct MXC handle/native-stdio transfer without the integration gate. |
-| Independent packaged consumer | One product dependency and JAR with both runtime trees; automatic metadata in classpath/module path; both trees embedded in AOT, selected target alone extracted/loaded; no builder-local file dependency. | A different architecture or libc floor, or target-only image pruning. |
+| Independent packaged consumer | One product dependency; automatic metadata in classpath/module path; all candidate runtime trees embedded in AOT, selected target alone extracted/loaded; no builder-local file dependency. | A different architecture or compatibility floor, or target-only image pruning. |
 | Real backend consumer | Filesystem/network isolation, IO/PTY, lifecycle, cancellation/timeout, cleanup. | Another backend or platform not actually executed. |
 
-Use a newly launched executable for each run. Inspect missing-native-library and missing-metadata negative cases; require failure rather than fallback. On Linux x86_64 and AArch64 separately, run the actual supported backend suite, not only compilation. Mark a required unavailable host capability as `blocked_host`, with its observed error and replay conditions, rather than `passed` or an unnoticed test skip.
+Use a newly launched executable for each run. Inspect missing-native-library and missing-metadata negative cases and require a diagnostic failure. On each matching host in C07, execute the supported backend suite. Mark a required unavailable host capability as `blocked_host` and record the observed error and replay conditions.
 
 The current environment's Bubblewrap workload attempt is blocked by a `NETLINK_ROUTE` permission error. The engine can report status success for launching a child that subsequently exits with code 1; preserve the distinction between an SDK invocation error and a failed workload. Do not weaken containment to make this host pass. The full execution gate remains open until run on a provisioned Linux host with the required capabilities.
 
 ## Future implementation acceptance
 
-The future Maven product's Native Image lane is accepted only when the single published-layout product JAR builds and executes a one-dependency consumer without handwritten foreign/reflection configuration; both bundled runtime trees appear in the image resource inventory, only the detected target is extracted/loaded, and exact native identity checks work; all supported schema/API/IO/security scenarios pass; and both supported Linux architectures have execution evidence. Earlier multi-JAR experiments establish the recorded FFM/resource mechanisms, not a newly executed complete single-JAR product. The existence of this contract or a successful mechanism experiment does not authorize product implementation or publication.
+Acceptance requires executing the single-dependency Native Image consumers from
+the published-layout JAR on each matching host in C07. Verify automatic foreign
+and resource configuration, exact native identity, extraction of only the selected
+runtime, and the applicable schema, API, IO and security scenarios. Earlier
+multi-JAR experiments establish the mechanism recorded in the research.
