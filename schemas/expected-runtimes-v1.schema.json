@@ -38,36 +38,39 @@
     "runtimes": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "linux-x86_64",
-        "linux-aarch64"
-      ],
       "properties": {
         "linux-x86_64": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "manifestSha256"
-          ],
-          "properties": {
-            "manifestSha256": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{64}$"
-            }
-          }
+          "$ref": "#/$defs/trustEntry"
         },
         "linux-aarch64": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "manifestSha256"
-          ],
-          "properties": {
-            "manifestSha256": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{64}$"
-            }
-          }
+          "$ref": "#/$defs/trustEntry"
+        },
+        "macos-aarch64": {
+          "$ref": "#/$defs/trustEntry"
+        }
+      },
+      "minProperties": 1,
+      "dependentRequired": {
+        "linux-x86_64": [
+          "linux-aarch64"
+        ],
+        "linux-aarch64": [
+          "linux-x86_64"
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "trustEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manifestSha256"
+      ],
+      "properties": {
+        "manifestSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
         }
       }
     }

@@ -105,7 +105,7 @@
     },
     {
       "id": "MXC-C06",
-      "version": 5,
+      "version": 6,
       "title": "Single Maven artifact, internal runtime bundles and release acceptance",
       "status": "candidate",
       "evidence": [
@@ -128,7 +128,7 @@
     },
     {
       "id": "MXC-C07",
-      "version": 5,
+      "version": 6,
       "title": "Testing, resource costs and product CI",
       "status": "candidate",
       "evidence": [
@@ -159,7 +159,7 @@
         },
         {
           "id": "MXC-C06",
-          "version": 5
+          "version": 6
         }
       ]
     }

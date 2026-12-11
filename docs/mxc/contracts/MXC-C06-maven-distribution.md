@@ -1,6 +1,6 @@
 # MXC-C06 — Single Maven artifact, embedded runtimes, and release acceptance
 
-Revision: 5. Scope: Linux. Status: design candidate. Product implementation and publication are not authorized by this research contract. The future Maven SDK release version is not this contract revision.
+Revision: 6. Scope: Linux distribution and macOS arm64 qualification. Status: design candidate. Product implementation and publication are not authorized by this research contract. The future Maven SDK release version is not this contract revision.
 
 ## Coordinate and module responsibilities
 
@@ -104,9 +104,25 @@ private repository or local reactor installed. The product POM therefore contain
 concrete versions and complete dependency metadata, with no unresolved inherited
 properties. Standard third-party dependencies are allowed and recorded.
 
+## macOS arm64 qualification cohort
+
+Use the same GAV and JPMS module for local qualification. The macOS bundle has
+runtime ID `macos-aarch64`, target `aarch64-apple-darwin` and shared library
+`native/libmxc_ffi.dylib`. Record `libSystem` in `libc.family` and the measured
+Mach-O minimum deployment version in `libc.minimumVersion`. Apply the C02 trust
+and extraction checks to this bundle. Generate the C05 named and unnamed
+resource registrations for each runtime present in the candidate.
+
+The local macOS-only candidate contains that one bundle. A combined candidate
+contains the macOS bundle and both Linux bundles. In each case the compiled
+trust table and audit catalog cover exactly the bundled runtimes. Distinguish
+these local artifacts by digest and use separate local Maven repositories for
+different artifacts with the same version. The existing Linux cohort contains
+both Linux bundles. C07 defines matching-host execution for each profile.
+
 ## Runtime manifest and paths
 
-The single main JAR uses this logical structure; both accepted runtime trees are present:
+The Linux cohort uses this layout for both accepted Linux runtimes:
 
 ```text
 META-INF/korda-mxc/<runtimeId>/runtime.json
@@ -126,8 +142,8 @@ META-INF/native-image/io.github.izuloom.korda/mxc/reachability-metadata.json
 | `sdkVersion` | Exact Maven version string | Version of the complete single-artifact SDK. |
 | `nativeVersion` | Exact MXC package version string | Expected `mxc_version()` response. |
 | `upstreamCommit` | Forty lowercase hexadecimal digits | Source commit used to build the native engine. |
-| `runtimeId` | `linux-x86_64` or `linux-aarch64` | Internal resource/target identity; never a Maven classifier. |
-| `targetTriple` | Exact Rust target triple | `x86_64-unknown-linux-gnu` or `aarch64-unknown-linux-gnu`. |
+| `runtimeId` | `linux-x86_64`, `linux-aarch64` or `macos-aarch64` | Internal resource and target identity. |
+| `targetTriple` | Exact Rust target triple | `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu` or `aarch64-apple-darwin`, matching the runtime ID. |
 | `libc` | Object with `family` and `minimumVersion` | Measured and accepted runtime libc floor; it is not guessed from a build-host label. |
 | `abiManifestSha256` | Sixty-four lowercase hexadecimal digits | Fingerprint of the canonical ABI manifest used for this binary. |
 | `nativeFeatures` | Unique, sorted array of strings | Native Cargo features; production excludes `test-support` and unnecessary Windows features. |
@@ -139,7 +155,7 @@ A file descriptor contains `path`, `role`, `sha256`, and `executable`. `path` is
 
 A system dependency descriptor contains `backend`, `component`, `requirement`, and `probe`. The backend is `runtime`, `bubblewrap`, or `lxc`; `probe` is a known internal probe ID, never a shell command obtained from an artifact. It describes an observable requirement such as an executable version, kernel feature, or configured service. It must distinguish unavailable, present but prohibited by host policy, and operational states. A notice descriptor contains `component`, `version`, `licenseExpression`, `noticePath`, and `sourceUrl`. SPDX expressions are used only when the actual dependency license has been verified.
 
-The parser additionally rejects duplicate object keys, duplicate file paths, unsorted/repeated native features, unknown probe IDs, conflicting runtimeId/triple pairs, and notices whose `noticePath` is not a declared `notice` file. Require exactly one `native/libmxc_ffi.so` shared-library entry. Validate the accepted libc floor, exact identity pairing, and every referenced file hash. A JSON Schema pass cannot perform these archive/semantic checks and is not sufficient for loading. Unknown manifest fields are rejected at format revision 1; a format extension requires a reviewed compatible parser/version change.
+The parser additionally rejects duplicate object keys, duplicate file paths, unsorted/repeated native features, unknown probe IDs, conflicting runtimeId/triple pairs, and notices whose `noticePath` is not a declared `notice` file. Require exactly one shared-library entry at the target path, `native/libmxc_ffi.so` on Linux or `native/libmxc_ffi.dylib` on macOS. Validate the accepted libc floor, exact identity pairing, and every referenced file hash. A JSON Schema pass cannot perform these archive/semantic checks and is not sufficient for loading. Unknown manifest fields are rejected at format revision 1; a format extension requires a reviewed compatible parser/version change.
 
 The format remains version 1 because no production runtime manifest has been
 released. This candidate revision replaces the old `classifier` field with
@@ -147,9 +163,9 @@ released. This candidate revision replaces the old `classifier` field with
 later shipped-format change requires an explicit compatibility decision.
 
 Automatic resource metadata in the same JAR includes the audit catalog and each
-manifest/native/helper/notice resource in both supported runtime trees. Generate
+manifest/native/helper/notice resource in every bundled runtime tree. Generate
 exact include entries from the final inventory, not an unrestricted classpath
-wildcard. Native Image therefore contains both runtimes under the same paths;
+wildcard. Native Image therefore contains all bundled runtimes under the same paths;
 only the detected target is extracted or loaded. This intentional image-size
 tradeoff avoids an extra application setting or private GraalVM feature. It is
 not a claim of target-only image pruning. See MXC-C05 and the official
@@ -157,19 +173,19 @@ not a claim of target-only image pruning. See MXC-C05 and the official
 
 ### Trust catalog and generation order
 
-The same main JAR also contains `META-INF/korda-mxc/expected-runtimes.json`, with the grammar in [expected-runtimes-v1.schema.json](../../../schemas/expected-runtimes-v1.schema.json). It records `schemaVersion: 1`, the exact `sdkVersion`, `nativeVersion`, `upstreamCommit`, `abiManifestSha256`, and `runtimes`, whose two internal runtimeId keys each contain a `manifestSha256`. The digest covers the corresponding complete runtime manifest's original UTF-8 bytes, not a reserialized JSON value.
+The same main JAR also contains `META-INF/korda-mxc/expected-runtimes.json`, with the grammar in [expected-runtimes-v1.schema.json](../../../schemas/expected-runtimes-v1.schema.json). It records `schemaVersion: 1`, the exact `sdkVersion`, `nativeVersion`, `upstreamCommit`, `abiManifestSha256`, and `runtimes`, whose keys match the bundled runtime IDs and each contain a `manifestSha256`. The digest covers the corresponding complete runtime manifest's original UTF-8 bytes, not a reserialized JSON value.
 
 `abiManifestSha256` uses MXC-C02's fixed complete-manifest canonicalization: reject duplicate JSON keys, sort object keys, preserve array order, emit ASCII-escaped compact JSON via `json.dumps(..., sort_keys=True, separators=(',', ':'), ensure_ascii=True, allow_nan=False)`, encode UTF-8 without BOM or final newline, and hash those bytes. No field is discarded. This normalized ABI identity and the exact-byte runtime-manifest digest are deliberately distinct calculations.
 
-Generate a package-private `RuntimeExpectations` Java constant table from the same inputs. Its two expected manifest digests are the loader's trust anchor; the audit JSON resource is not an alternate authority that a same-path resource in another JAR can replace. Include the audit resource in automatic AOT resource metadata, but native-loading decisions use the compiled constants. Replacement of trusted SDK/application code is outside this artifact-integrity boundary.
+Generate a package-private `RuntimeExpectations` Java constant table from the same inputs. Its expected manifest digests are the loader's trust anchor; the audit JSON resource is not an alternate authority that a same-path resource in another JAR can replace. Include the audit resource in automatic AOT resource metadata, but native-loading decisions use the compiled constants. Replacement of trusted SDK/application code is outside this artifact-integrity boundary.
 
-The producer sequence is fixed: build/verify each native target; assemble its files and complete manifest under `modules/mxc/target/native-runtime/<runtimeId>/`; hash those final manifest bytes; generate the Java expectations under `modules/mxc/target/generated-sources/runtime/` and copy both verified resource trees plus the audit catalog under `modules/mxc/target/generated-resources/runtime/`; compile/package the one SDK JAR; then verify that exact artifact from an independent consumer. Native files may be reused only through a verified cache keyed by source, lockfile, compiler/target/features and build-image identity. A Java-only change does not require recompiling unchanged Rust, but the exact release manifests/catalog must still be regenerated together. This order is implemented by `eng/native/` and `eng/generate/`; do not make core compilation race the runtime manifest writers or create a Maven dependency cycle.
+The producer sequence is fixed: build/verify each native target; assemble its files and complete manifest under `modules/mxc/target/native-runtime/<runtimeId>/`; hash those final manifest bytes; generate the Java expectations under `modules/mxc/target/generated-sources/runtime/` and copy the verified resource trees and the audit catalog under `modules/mxc/target/generated-resources/runtime/`; compile/package the one SDK JAR; then verify that exact artifact from an independent consumer. Native files may be reused only through a verified cache keyed by source, lockfile, compiler/target/features and build-image identity. A Java-only change does not require recompiling unchanged Rust, but the exact release manifests/catalog must still be regenerated together. This order is implemented by `eng/native/` and `eng/generate/`; do not make core compilation race the runtime manifest writers or create a Maven dependency cycle.
 
 `ClientOptions.runtimeDirectory` accepts only the already expanded selected runtime bundle described by MXC-C02 and is checked against this compiled trust table. It is not an unchecked native-library path and is not a configurable extraction root. The ordinary default is the private XDG cache location and exact permission/atomic-publish algorithm in MXC-C02.
 
-## Native build and system dependency policy
+## Linux native build and system dependency policy
 
-The acceptance platform is Linux, as clarified by the user on 2026-12-04. Ubuntu 24.04 is an example CI host, not a required distribution or an additional acceptance gate. GNU/Linux x86_64 and AArch64 remain the two current runtime targets. For release or promotion, build both targets, execute each on a matching CPU and record the actual distribution, kernel, CPU, libc and dynamic-library versions. A working Debian host is eligible for Linux evidence. Cross-compilation remains build evidence rather than matching-AArch64 execution evidence.
+Ubuntu 24.04 is an example CI host, not a required distribution or an additional acceptance gate. GNU/Linux x86_64 and AArch64 form the Linux cohort. For release or promotion, build both targets, execute each on a matching CPU and record the actual distribution, kernel, CPU, libc and dynamic-library versions. A working Debian host is eligible for Linux evidence. Cross-compilation remains build evidence rather than matching-AArch64 execution evidence.
 
 The current local integration on the `mxc` branch requires both real native
 builds and both verified ELF and manifest inventories in the single candidate
