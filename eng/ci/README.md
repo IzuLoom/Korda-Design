@@ -27,8 +27,9 @@ mergeability and the post-merge branch push are checked separately.
 
 ## Required verification and merge enforcement
 
-The unconditional `documents` job runs the selected checks sequentially through
-`run.py`; any failed command fails that job. A valid prose-only change still runs
+The unconditional `documents` job uses the local `run.py` entry point. After
+installing the shared Python dependencies, it runs the selected read-only
+validators concurrently and fails the job if any validator fails. A valid prose-only change still runs
 the selector successfully, with zero selected content checks. It does not skip
 the job.
 

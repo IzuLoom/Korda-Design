@@ -11,7 +11,8 @@ gates recorded for later validation
 
 **Integration branch:** `mxc`
 
-**Acceptance platform:** Linux
+**Acceptance profiles:** Linux and local macOS arm64 qualification under
+[C07](docs/mxc/contracts/MXC-C07-testing-product-ci.md#local-macos-arm64-qualification).
 
 The selected source baseline is Microsoft MXC `v1.1.0`, commit
 `c66201839d63cae2239db5e92f1f1d6076cf5181`. Stable JSON contract `1.0.0` and

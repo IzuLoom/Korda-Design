@@ -40,13 +40,15 @@
     "runtimeId": {
       "enum": [
         "linux-x86_64",
-        "linux-aarch64"
+        "linux-aarch64",
+        "macos-aarch64"
       ]
     },
     "targetTriple": {
       "enum": [
         "x86_64-unknown-linux-gnu",
-        "aarch64-unknown-linux-gnu"
+        "aarch64-unknown-linux-gnu",
+        "aarch64-apple-darwin"
       ]
     },
     "libc": {
@@ -58,7 +60,10 @@
       ],
       "properties": {
         "family": {
-          "const": "glibc"
+          "enum": [
+            "glibc",
+            "libSystem"
+          ]
         },
         "minimumVersion": {
           "type": "string",
@@ -242,6 +247,13 @@
         "properties": {
           "targetTriple": {
             "const": "x86_64-unknown-linux-gnu"
+          },
+          "libc": {
+            "properties": {
+              "family": {
+                "const": "glibc"
+              }
+            }
           }
         }
       }
@@ -258,6 +270,36 @@
         "properties": {
           "targetTriple": {
             "const": "aarch64-unknown-linux-gnu"
+          },
+          "libc": {
+            "properties": {
+              "family": {
+                "const": "glibc"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "runtimeId": {
+            "const": "macos-aarch64"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "targetTriple": {
+            "const": "aarch64-apple-darwin"
+          },
+          "libc": {
+            "properties": {
+              "family": {
+                "const": "libSystem"
+              }
+            }
           }
         }
       }

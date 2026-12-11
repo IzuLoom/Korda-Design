@@ -17,7 +17,10 @@ staged diff for repository responsibility.
 ## Documentation CI
 
 A registry maps paths to document types, checks and consumer dependencies.
-Types combine, dependency impact propagates, and selected checks run once.
+Types combine and dependency impact propagates. Run each selected check once.
+Run independent builds and tests in parallel, including within a package and
+across operating systems. Consumers wait for successful producers of their inputs.
+Parallel checks own their writable outputs.
 Unreferenced prose may need no checks. Structured documents validate schemas,
 references and revisions; changed or deleted inputs recheck surviving consumers.
 

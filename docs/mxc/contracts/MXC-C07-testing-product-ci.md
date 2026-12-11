@@ -1,6 +1,6 @@
 # MXC-C07 — Test evidence, product CI and release acceptance
 
-Revision: 5. Status: candidate. Product implementation and publication are not
+Revision: 6. Status: candidate. Product implementation and publication are not
 authorized. This contract defines future product gates; Design/Plan document CI
 does not execute them and cannot establish their success.
 
@@ -111,6 +111,28 @@ on a runnable case, failed preparation or missing prerequisite still requires
 its own failure or blocked disposition. Explicit full checks retain their
 complete registered scope.
 
+## Local macOS arm64 qualification
+
+Use a native Apple Silicon macOS host for the Darwin C ABI, Seatbelt and JVM/AOT
+execution. Linux containers on the same machine can qualify Linux userspace
+cases when their documented kernel and privilege prerequisites hold. Record the
+guest OS and CPU separately. Use the pinned upstream source for both the C
+reference and the SDK candidate. [Upstream Seatbelt contract](https://github.com/microsoft/mxc/blob/c66201839d63cae2239db5e92f1f1d6076cf5181/docs/backends/seatbelt/seatbelt-backend.md)
+
+* Inspect the arm64 Mach-O dylib's architecture, deployment target, linked
+  libraries and production exports. Check C layouts and offsets on the target.
+  Record the macOS build, architecture, toolchains and dylib digest.
+* Compare direct C calls with the SDK on the same input. Check version, platform
+  and backend discovery, a successful Seatbelt launch with observable output,
+  and the returned status/detail for invalid requests. Release every owned result.
+  Exercise Darwin descriptor handling on the JVM and in Native Image, including
+  nonblocking I/O, polling and writes to closed pipes. Record each unsupported
+  operation and each missing prerequisite separately.
+* Resolve the sole Maven product dependency from an isolated local repository.
+  Run ordinary JVM consumers and build and execute Native Image consumers on
+  both classpath and module path. Bind every result to the candidate JAR and
+  the extracted dylib SHA-256. Record the exact runtime set in that JAR.
+
 ## Real Linux security and functional matrix
 
 For release and promotion, required Linux lanes are x86_64 and AArch64, with JVM and Native Image in each.
@@ -215,6 +237,12 @@ every `mxc-<task>` check to its exact owned Python handler. Handlers run the
 appropriate Maven profile/native command and return nonzero on missing required
 prerequisites. A summary records blocked versus failed without converting either
 to passed. Product checks are never added to Design/Plan documentation workflows.
+
+Schedule independent checks inside a Maven package concurrently, including tests
+that read the same completed artifact. Start independent OS lanes concurrently.
+A check that reads generated files, native bundles or a candidate JAR waits for
+the producing checks to succeed. Give concurrent checks separate writable paths.
+The final verification gate requires success from each selected lane.
 
 Selection rules are additive and deduplicated. Plain prose may select zero
 checks. Public API edits select signatures/consumers and their behavior owners;

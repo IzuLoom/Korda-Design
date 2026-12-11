@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import fnmatch
 import json
 import os
@@ -126,6 +127,30 @@ def event_bounds(root: Path) -> tuple[str, str, str]:
     return event, base, head
 
 
+def run_checks(selected: dict[str, list[str]], root: Path, environment: dict[str, str]) -> None:
+    # Registered document validators read the checkout and own their scratch space.
+    failures = []
+    with ThreadPoolExecutor() as pool:
+        pending = {pool.submit(subprocess.run, registry.CHECKS[name].command, cwd=root,
+                               env=environment, capture_output=True, text=True): name
+                   for name in selected}
+        for future in as_completed(pending):
+            name = pending[future]
+            try:
+                result = future.result()
+            except OSError as error:
+                print(f"FAIL {name}: {error}", file=sys.stderr, flush=True)
+                failures.append(name)
+                continue
+            print(result.stdout, end="", flush=True)
+            print(result.stderr, end="", file=sys.stderr, flush=True)
+            if result.returncode:
+                failures.append(name)
+            print(f"{'FAIL' if result.returncode else 'PASS'} {name}", flush=True)
+    if failures:
+        raise ValueError("Failed checks: " + ", ".join(sorted(failures)))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--event", choices=("pull_request", "push"))
@@ -176,10 +201,7 @@ def main() -> int:
             subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--quiet",
                             "--target", dependency_dir, *requirements], check=True)
             environment["PYTHONPATH"] = dependency_dir + os.pathsep + environment.get("PYTHONPATH", "")
-        for check in selected:
-            tick = time.monotonic()
-            subprocess.run(registry.CHECKS[check].command, cwd=root, env=environment, check=True)
-            print(f"PASS {check} ({time.monotonic() - tick:.2f}s)", flush=True)
+        run_checks(selected, root, environment)
     elapsed = time.monotonic() - start
     print(f"Completed {len(selected)} checks in {elapsed:.2f}s", flush=True)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
