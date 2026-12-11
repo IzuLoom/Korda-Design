@@ -1,6 +1,6 @@
 # MXC-C03 — Ownership, asynchronous execution and IO
 
-Revision: 1. Status: candidate. Product implementation is not authorized.
+Revision: 2. Status: candidate.
 
 ## Authority and decision
 
@@ -14,6 +14,12 @@ on another is invalid Rust aliasing. Each opaque stream has a similar exclusive
 call/free rule; separate output closers can wake readers, but no corresponding
 stdin closer exists. The implementation must obey these constraints rather than
 treat a Java future or thread interrupt as cancellation of a native call.
+
+C07 requires Windows JVM and Native Image to demonstrate the same observable
+ownership and lifecycle guarantees for the Windows routes they implement. Native
+stdio there transfers Windows handles. Test those handles with the Windows IO
+adapter and release their ownership exactly once through MXC. The Linux-specific
+fd, error and signal rules below govern the GNU/Linux profile.
 
 The selected design has one dedicated platform control thread and one dedicated
 platform IO thread per admitted process. The control owner is the only caller
@@ -335,7 +341,7 @@ claim to distinguish simultaneously generated identical signals.
 Restore the previous mask after the final write and pending
 signal handling. Never install/replace the process signal handler, change the
 control/spawn thread's mask, or mask signals in a public caller. The target's
-libc signal layouts/constants require native ABI probes on both shipped CPUs.
+libc signal layouts and constants require a native ABI probe on GNU/Linux x86_64.
 
 ## Public stream claims and capture
 
@@ -478,6 +484,6 @@ Implementation tests must force all state races, every partial allocation
 failure, native blocking beyond the close deadline, inherited descendant pipe
 holds, cancellation before handle publication, simultaneous output pressure and
 stdin, and independent progress of two processes when one control call stalls.
-Run the same real-engine families on JVM and Native Image and both target CPUs.
+Run the same real-engine Linux families on JVM and Native Image on GNU/Linux x86_64.
 Allocation/destruction counters in a labeled mechanism fixture prove the owner
 algorithm; real sandbox security and workload tests remain separate gates.

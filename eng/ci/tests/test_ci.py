@@ -126,12 +126,21 @@ class DocumentCI(unittest.TestCase):
         self.assertIn("Unregistered path", self.execute(expected=1).stderr)
 
     def test_unicode_tab_and_newline_paths_are_not_lost(self):
-        for path in ("data/数据.json", "data/tab\tname.json", "data/new\nline.json"):
-            with self.subTest(path=path):
-                self.git("reset", "--hard", self.base)
-                self.write(path, "{}\n")
-                self.commit("unregistered")
-                self.assertIn("Unregistered path", self.execute(expected=1).stderr)
+        # Build real Git entries without requiring the worktree to represent a
+        # tab or newline in a filename, which Win32 does not permit.
+        git = ["git", "-C", str(self.root)]
+        base_entries = subprocess.check_output([*git, "ls-tree", "-z", self.base])
+        blob = self.git("rev-parse", f"{self.base}:.gitignore")
+        for filename in ("数据.json", "tab\tname.json", "new\nline.json"):
+            with self.subTest(filename=filename):
+                file_entry = f"100644 blob {blob}\t{filename}\0".encode("utf-8")
+                subtree = subprocess.check_output([*git, "mktree", "-z"], input=file_entry).strip()
+                directory_entry = b"040000 tree " + subtree + b"\tdata\0"
+                tree = subprocess.check_output([*git, "mktree", "-z"],
+                                               input=base_entries + directory_entry).decode("ascii").strip()
+                head = self.git("commit-tree", tree, "-p", self.base, "-m", "unregistered")
+                self.git("update-ref", "HEAD", head)
+                self.assertIn(f"Unregistered path data/{filename}", self.execute(expected=1).stderr)
 
     def test_multitype_manifest_checks_are_deduplicated(self):
         self.mutate(MANIFEST, lambda d: d.update(note="changed"))

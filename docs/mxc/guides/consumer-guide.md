@@ -22,14 +22,12 @@ engine is MXC v1.1.0, commit
 `c66201839d63cae2239db5e92f1f1d6076cf5181`. That engine version is distinct from
 the future Maven SDK version and the request's JSON contract version.
 
-The initial distribution targets GNU/Linux x86_64 and AArch64. Ubuntu 24.04 is
-an example host; Linux acceptance is not tied to a distribution name. Each native
-manifest records its measured ELF/libc requirements, and the runtime checks the
-actual host. Matching AArch64 and successful sandbox execution remain mandatory
-and are not established by x86_64 research mechanisms. Other operating systems, musl and remote
-Windows execution are outside this release design. See
-[the distribution contract](../contracts/MXC-C06-maven-distribution.md) and
-[the Linux security contract](../contracts/MXC-C04-schema-security-linux.md).
+The Linux profile targets GNU/Linux x86_64. Any distribution meeting the native
+manifest's ELF and libc requirements is eligible. This guide uses the Linux
+backend contract. See the [distribution contract](../contracts/MXC-C06-maven-distribution.md)
+for how the same coordinate packages macOS arm64 and Windows x64, and
+[C07](../contracts/MXC-C07-testing-product-ci.md) for each profile's execution
+requirements.
 
 ## One Maven dependency and automatic runtime selection
 
@@ -64,22 +62,14 @@ a custom resolver plugin.
 ```
 
 The same JAR contains Stable and Dev API packages, private implementations and
-both Linux native resource bundles. The loader normalizes the host OS/CPU,
-selects the internal `linux-x86_64` or `linux-aarch64` runtime identity, verifies
-the compiled manifest hash and native file identities, and extracts/loads only
-that bundle. Unsupported systems and invalid bundles fail before workload
-execution. `RuntimeInfo.runtimeId()` reports the selected internal identity;
-it is not a Maven classifier. Dev examples need no second dependency, and their
-experimental permission remains explicitly false by default.
-
-The initial release design covers Linux only. When Windows is separately
-implemented and accepted, its native resources and internal selection rules
-join this same `io.github.izuloom.korda:mxc` coordinate. Applications will still
-use the single dependency. The larger main JAR is the cost of shipping every
-accepted platform together. Native Image automatically includes all resources
-currently bundled by the SDK; this first design favors the same automatic
-configuration over target-specific resource pruning. Only the matching native
-library is loaded in the resulting executable.
+the candidate native resource trees. The loader normalizes the host OS/CPU,
+selects `linux-x86_64` for this guide's target, verifies the compiled manifest
+hash and native file identities, and extracts and loads only that bundle.
+Unsupported systems and invalid bundles fail before workload execution.
+`RuntimeInfo.runtimeId()` reports the selected internal identity. Dev examples
+use the same dependency and have experimental permission disabled by default.
+Native Image automatically includes the resources bundled by the SDK and uses
+the matching native library when the executable runs.
 
 Jackson Core and JSpecify are ordinary transitive Java dependencies. The
 one-product rule does not mean zero third-party dependencies or a shaded fat JAR.
@@ -697,6 +687,5 @@ Separate real native, FFM, POSIX, packaging and Native Image mechanism results
 are recorded in the research documents. The current host's strict Bubblewrap
 attempt fails while creating a `NETLINK_ROUTE` socket. A returned child handle
 followed by exit code 1 is preserved as that failure; it does not establish a
-successful isolated workload. Full successful Linux security/IO/PTY/LXC cases,
-both CPU architectures and actual binary compatibility remain explicit
-product acceptance gates. No example or document check replaces them.
+successful isolated workload. Full Linux x86_64 security, IO, PTY, LXC and
+actual binary compatibility remain part of the Linux acceptance profile.

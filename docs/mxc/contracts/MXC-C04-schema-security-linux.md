@@ -1,6 +1,6 @@
 # MXC-C04 — Exact Schema mapping and Linux security
 
-Revision: 3. Status: candidate. Product implementation is not authorized.
+Revision: 4. Status: candidate.
 
 Revision 3 places stable and Dev generated code in the same `modules/mxc`
 product. One generator emits nonconflicting private packages under
@@ -302,8 +302,6 @@ The native source/contract suites have run against the real fixed engine; counts
 and commands are in the [native experiment record](../research/native-experiment-record.md).
 The current host cannot create the NETLINK_ROUTE socket needed by the default
 strict Bubblewrap setup. A returned process handle followed by exit 1 therefore
-does not establish successful isolation. Positive file/network/PTY/LXC tests,
-both CPU lanes and the minimum distribution baseline remain mandatory real
-acceptance gates. No mocked backend or passing JSON validation substitutes for
-them. This contract fixes what must be implemented and tested without claiming
-those unexecuted host results.
+does not establish successful isolation. Positive file, network, PTY and LXC
+tests remain part of real GNU/Linux x86_64 acceptance. Use C07's compatible-host
+criteria. The historical host's limitations apply only to that recorded attempt.

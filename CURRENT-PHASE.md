@@ -2,8 +2,7 @@
 
 **Batch:** Korda-Mxc-01
 
-**State:** detailed design candidate; environment-dependent Linux execution
-gates recorded for later validation
+**State:** detailed design candidate with matching-host qualification gates
 
 **Product implementation authorized:** false
 
@@ -11,8 +10,8 @@ gates recorded for later validation
 
 **Integration branch:** `mxc`
 
-**Acceptance profiles:** Linux and local macOS arm64 qualification under
-[C07](docs/mxc/contracts/MXC-C07-testing-product-ci.md#local-macos-arm64-qualification).
+**Acceptance profiles:** GNU/Linux x86_64, macOS arm64 and Windows x64 under
+[C07](docs/mxc/contracts/MXC-C07-testing-product-ci.md).
 
 The selected source baseline is Microsoft MXC `v1.1.0`, commit
 `c66201839d63cae2239db5e92f1f1d6076cf5181`. Stable JSON contract `1.0.0` and
@@ -37,12 +36,13 @@ to redesign the architecture. No production SDK has been implemented here.
 
 The only product coordinate is now `io.github.izuloom.korda:mxc`. Its existing
 `modules/mxc` parent-free POM is the basis for the planned one JAR/JPMS module
-containing all public packages and accepted native targets. Linux OS/CPU selection is internal; no
+containing all public packages and accepted native targets. OS/CPU selection is internal; no
 product BOM, Dev artifact, native classifier or published reactor is required.
-Future Windows resources retain the same coordinate after separate acceptance.
-C01/C02/C04/C05/C06/C07 and the API catalog are revised consistently; C03 ownership
-and cancellation semantics are unchanged. The generic AGENTS mechanisms are
-unchanged by this product-specific amendment.
+Local Windows x64 qualification uses the same coordinate and JPMS module. The
+Windows profile defines required evidence. Consult the canonical handoff for
+actual executions and pending host prerequisites.
+The contract index and the API catalog record the platform and runtime identity
+used by each qualification profile.
 
 The [publication audit](docs/mxc/research/single-artifact-distribution.md) pins
 the real Korda source and reads back Maven Central `0.1.0`. That release contains
@@ -87,9 +87,10 @@ setup. The explicitly executed upstream real echo test failed similarly. This is
 or used an unsandboxed fallback to obtain a passing result.
 
 Positive Bubblewrap filesystem/network/IO/PTY behavior requires a provisioned
-Linux host. Positive LXC, AArch64 execution, full future SDK runtime scenarios and product benchmarks remain
-unaccepted. These experiments ran on Debian 13/glibc 2.41 x86_64 and do not prove
-the other lanes or production readiness. Research must not be labeled fully
+Linux host. The historical experiments recorded here did not qualify positive
+LXC, the former Linux AArch64 target, full runtime scenarios or product
+benchmarks. They ran on Debian 13/glibc 2.41 x86_64. Consult the Plan handoff
+for subsequent host and product evidence. Research must not be labeled fully
 accepted while a required research gate remains blocked.
 
 The current continuation instruction treats local sandbox permissions and
@@ -100,11 +101,11 @@ Do not repeat an unchanged denied experiment or stop unrelated design/plan/CI
 work for that reason. This disposition grants no additional implementation,
 publication, host-configuration or remote-provisioning authority.
 
-The internal runtime targets are GNU/Linux x86_64 and AArch64. The user clarified
-on 2026-12-04 that Ubuntu is an example and any compatible Linux host is eligible.
-C06 revision 4 and C07 revision 3 remove the distribution-name/minimum-image
-gate. Exact dependency inspection and matching-CPU execution remain mandatory. Implementation tasks
-remain `planned_candidate` and do not acquire authorization from research results.
+The active internal runtime targets are `linux-x86_64`, `macos-aarch64` and
+`windows-x86_64`. Linux AArch64 is retired from the active build, packaging and
+acceptance matrix. Any Linux x86_64 host that satisfies the produced binary's
+requirements is eligible. Exact dependency inspection and matching-host
+execution are required.
 
 The canonical, continuously maintained progress and next-action record belongs in
 [Plan's handoff](https://github.com/IzuLoom/Korda-Plan/blob/mxc/ledger/evidence/batches/Korda-Mxc-01/handoff.md).

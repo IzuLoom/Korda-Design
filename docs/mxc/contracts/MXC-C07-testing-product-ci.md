@@ -1,8 +1,8 @@
 # MXC-C07 — Test evidence, product CI and release acceptance
 
-Revision: 6. Status: candidate. Product implementation and publication are not
-authorized. This contract defines future product gates; Design/Plan document CI
-does not execute them and cannot establish their success.
+Revision: 7. Status: candidate. This contract defines the product gates.
+Design and Plan document CI validate the supporting records. Product CI and
+matching-host execution establish the outcome of the product checks.
 
 ## Evidence classes and test tools
 
@@ -42,8 +42,8 @@ source-to-symbol/task/test mapping must account for every cataloged source row.
 | Family / task | Required positive assertions | Required negative/race assertions |
 | --- | --- | --- |
 | Foundation / MXC-FOUNDATION | One publishable `modules/mxc` JAR, parent-free POM, unpublished root reactor, Java 25 toolchains, three named exports and dependency scopes | Wrong JDK, duplicate native implementations, private package access, additional Korda product artifacts or leaked root reactor POM |
-| Generator / MXC-ABI-GENERATOR | All 48 Linux exports, 23 constants, five struct layouts/20 offsets, four opaque types, callback and complete descriptors | Missing/extra/signature-drift export, Windows/test-support leak, wrong layout/target, nondeterministic regeneration |
-| Native / MXC-NATIVE-BUILD | Locked real source builds for both targets, with matching-CPU execution as required by the integration or release profile | Dirty/wrong source, unexpected features, forbidden host CPU codegen, unrecorded or unsatisfied ELF dependency, unsafe RPATH |
+| Generator / MXC-ABI-GENERATOR | Exact target export set, 23 constants, five struct layouts/20 offsets, four opaque types, callback and complete descriptors | Missing/extra/signature-drift export, platform or test-support leak, wrong layout/target, nondeterministic regeneration |
+| Native / MXC-NATIVE-BUILD | Locked real source build for each selected target, with matching-host execution as required by the integration or release profile | Dirty/wrong source, unexpected features, forbidden host CPU codegen, unrecorded or unsatisfied native dependency, unsafe library search path |
 | Loader / MXC-LOADER | Internally selected verified runtime resources, unique cohort, secure extraction, repeat/concurrent load | Missing native-access permission, missing/conflicting duplicate runtime, wrong CPU/libc/hash/version, malicious paths/symlinks, writable override, partial extraction, multi-classloader conflict |
 | Schema / MXC-SCHEMA | All 785 source rows mapped; exact version/presence/typed roundtrips; structural validation agrees with fixed draft-07 corpus | Unknown key/version, duplicate key, Unicode/NUL rules, integer/port boundaries, null/absence confusion, size/depth/number limits, regex/conditional branches |
 | API / MXC-API | Complete declaration/Javadoc catalog and immutable values | Extra public constructor/member, forbidden FFM/Jackson exposure, accidental record component change, mutable list/byte-array leak |
@@ -57,26 +57,25 @@ source-to-symbol/task/test mapping must account for every cataloged source row.
 | Container / MXC-CONTAINER | Real one-shot LXC name claim, persistence choices and teardown where supported | All unsupported local phase routes, stale/malformed IDs, duplicate name claim, fake success-shaped lifecycle |
 | Policy / MXC-POLICY | Exact files/network/environment mappings and helper parity | Unsafe grant normalization, merged ambient env, dropped deny, UI accept-and-ignore disguised as enforcement, silent fallback |
 | Telemetry / MXC-TELEMETRY | Six Linux not-applicable native controls and valid unused consent trampoline | Null presenter status 100, false Linux callback/collection claim, wrong not-applicable spelling/predicate, escaping Throwable in a separate callback fixture |
-| Dev / MXC-DEV | Exact three-version validation, typed Dev common/test field, explicit permission | Phase mismatch, implicit experimental permission, Windows/remote route execution, implicit permission from bundled Dev classes or stale generated cohort identity |
+| Dev / MXC-DEV | Exact three-version validation, typed Dev common/test field, explicit permission | Phase mismatch, implicit experimental permission, unsupported or remote route execution, implicit permission from bundled Dev classes or stale generated cohort identity |
 | JVM / MXC-JVM-TESTS | Genuine engine consumer execution with packaged resources in classpath and JPMS | Runtime/permission/tamper errors and all relevant process/security failures |
 | AOT / MXC-AOT | Fresh image build and execution with embedded complete metadata/resources, portable CPU target | Missing descriptor, accidental build-time native state, external metadata/agent dependence, mock-only success, missing permission |
 | Consumers / MXC-CONSUMERS | Independent Java and Kotlin idiomatic/full-shape consumers | Null argument/element, wrong typed containment, illegal sealed implementation, internal package access |
-| Packaging / MXC-PACKAGING | Fresh Maven cache with only `io.github.izuloom.korda:mxc`, both Linux bundles inside its main JAR, independent parent-free POM, source/Javadoc/notices | Extra product/parent/BOM/native dependency, missing or duplicate ZIP runtime entries, native bytes in sources/Javadoc, filtered binary, undeclared ELF dependency, incomplete notices |
+| Packaging / MXC-PACKAGING | Isolated Maven cache with one `io.github.izuloom.korda:mxc` coordinate, selected runtime bundles inside its main JAR, independent parent-free POM, source/Javadoc/notices | Extra product/parent/BOM/native dependency, missing or duplicate ZIP runtime entries, native bytes in sources/Javadoc, filtered binary, undeclared native dependency, incomplete notices |
 | Compatibility / MXC-COMPATIBILITY | Fixed ABI/Schema/public API/native cohort comparisons | Unreviewed default or wire change, broad semver runtime acceptance, stale generation, accidental claim of compatibility with the removed bootstrap HelloWorld API |
 | Documentation / MXC-CONSUMER-DOCS | Every executable example compiles, applicable examples run genuinely | False phase/GUI/network guarantee, uncaught cleanup ownership, insecure example fallback |
 | Release / MXC-RELEASE-ACCEPTANCE | All required matrix gates, reproducibility, reviewed local publish bundle | Skipped required lane, artifact drift after review, credentials/publication attempted without authorization |
 
 ## Current local Linux integration
 
-For the current local `mxc` milestone, execute the host-matching product on one
-available Linux host. This profile governs the matching-CPU clauses of C02, C05
+For the current local `mxc` milestone, execute the product on a compatible
+GNU/Linux x86_64 host. This profile governs the matching-host clauses of C02, C05
 and C06 and the matrix below for this milestone. Record distribution, kernel,
 CPU, libc, dynamic dependencies, actual backend configuration and execution
-identity. Build and inspect both pinned Linux native resources, including
-their ELF machine, dependencies, exports and manifest hashes. Record the
+identity. Build and inspect the pinned Linux x86_64 native resource, including
+its ELF machine, dependencies, exports and manifest hash. Record the
 single candidate JAR SHA-256 used by ordinary JVM and Native Image consumers
 in classpath and JPMS modes, and the native resource hash each mode loaded.
-Record the other resource's build and inspection evidence separately.
 
 Run each applicable positive, negative, concurrency and resource assertion
 on the current host. A behavior that needs isolation requires a successful
@@ -133,9 +132,47 @@ reference and the SDK candidate. [Upstream Seatbelt contract](https://github.com
   both classpath and module path. Bind every result to the candidate JAR and
   the extracted dylib SHA-256. Record the exact runtime set in that JAR.
 
+## Local Windows x64 qualification
+
+Run Windows C ABI and consumer execution on native Windows x64. A Linux
+container or WSL environment can supply evidence for the separate Linux profile.
+Record the execution OS and CPU, Windows build, MSVC and SDK versions, Rust,
+JDK and GraalVM versions and actual backend availability.
+
+* Inspect the pinned upstream reference and product DLLs as PE x64 files.
+  Record source or distribution provenance, hashes, imports and the full 50-name
+  production export set. Verify the five layouts and 20 offsets using the target
+  toolchain and check target-specific FFM descriptors. Keep the official binary,
+  the unmodified source build and the SDK candidate separately identifiable
+  whenever more than one is tested.
+* Compare equivalent direct C and SDK operations on real ProcessContainer
+  requests. Check native version and platform/backend discovery, canonical
+  `processcontainer` and `process` alias behavior, structured failures and
+  correct release of owned results. Include a successful spawn, binary stdio
+  and exit status, bounded wait/termination and failed request cases. For
+  transferred native stdio, verify exclusive adoption and closure of the
+  Windows handles.
+* Verify the pinned backend's scope. ProcessContainer supports separate pipes.
+  Expect a structured unsupported result for ProcessContainer PTY and check
+  that the SDK reports the same limit. Qualify optional Windows backends only
+  with their own available host prerequisites and successful real controls.
+  Compare the DLL feature inventories before attributing IsolationSession or
+  ConPTY observations from an upstream distribution to a Korda candidate.
+  Record the concrete reason and affected cases for each expected refusal or
+  missing prerequisite. Generic ProcessContainer success covers that backend.
+* Stage the publish-layout JAR and its POM and standard attachments locally.
+  Resolve `io.github.izuloom.korda:mxc` with an isolated Maven repository in a
+  separate consumer and execute JVM and freshly built Native Image programs on
+  classpath and module path. Exercise a supported real launch, version,
+  discovery and structured failure and inspect `RuntimeInfo`. Record the
+  candidate JAR SHA-256, manifest/native SHA-256, paths loaded and actual
+  execution outcome. Run the same classes on the baseline and candidate only
+  where the entry point exists. Record gaps in the baseline as observations.
+
 ## Real Linux security and functional matrix
 
-For release and promotion, required Linux lanes are x86_64 and AArch64, with JVM and Native Image in each.
+For release and promotion, the Linux lane is GNU/Linux x86_64 with JVM and
+Native Image execution.
 Ubuntu 24.04 is an example runner; any Linux distribution satisfying the produced
 binary and backend prerequisites is eligible. Record actual distribution, kernel,
 CPU, libc and OpenSSL versions. Do not require a distribution-name match or
@@ -189,7 +226,7 @@ The implementation performance task uses this fixed protocol:
 
 | Experiment | Fixed workload and reporting |
 | --- | --- |
-| Distribution footprint | Record the exact main/sources/Javadoc JAR byte sizes, each internal runtime tree's compressed/uncompressed native bytes, automatic AOT embedded resource totals and executable size, and cold/warm extraction cache usage; both runtime trees stay packaged, only the selected tree is extracted; no target-only image pruning or size result is assumed |
+| Distribution footprint | Record the exact main/sources/Javadoc JAR byte sizes, each internal runtime tree's compressed/uncompressed native bytes, automatic AOT embedded resource totals and executable size, and cold/warm extraction cache usage. All candidate runtime trees stay packaged and only the selected tree is extracted. |
 | Native/JVM/AOT startup | Same pinned engine, backend and policy; empty command then 4 KiB output; 10 discarded warmups and 50 measured runs per mode; separate cold image/JVM startup from warmed client launch |
 | Binary throughput | Deterministic 1 MiB and 64 MiB sequences cycling all 256 bytes; stdout alone, stderr alone and concurrent streams; explicit truncate/drain or streaming when capture budget is smaller; 10 warmups and 30 measured runs |
 | Interactive input/output | 64 KiB ping-pong and continuous 16 MiB stdin with simultaneous 16 MiB on each output; verify checksums and no starvation before timing |
@@ -251,8 +288,8 @@ loader changes select every actual native consumer and packaging; ownership/IO
 changes select concurrency, real functional and relevant security lanes; Dev-only
 authoring changes do not rebuild unrelated native Rust sources. The product POM, aggregate reactor and
 toolchain changes propagate to the affected checks and packaging. A change to
-either bundled native target, its manifest or trust digest selects the one-JAR
-assembly, both-target inventory verification and downstream JVM/AOT consumers. A new check
+a bundled native target, its manifest or trust digest selects the one-JAR
+assembly, candidate inventory verification and downstream JVM/AOT consumers. A new check
 adds a registry entry, handler and real tests without rewriting the scheduler or
 YAML. Dependency deletion/rename cannot make a surviving consumer disappear.
 
@@ -325,9 +362,9 @@ The namespace and immutable Hello-only `0.1.0` publication are evidenced by the
 complete SDK `0.2.0` is not published by this task. External staging/publication
 requires separate authorization. All local candidate checks run with upload disabled. The reviewed local release
 bundle contains one product GAV and its standard metadata/attachments, never a
-second Korda parent, BOM, Dev or platform artifact. Release CI verifies the same main-JAR
-digest across both Linux architecture lanes. Windows additions in a future release
-use this same coordinate and need their own gates before support is claimed.
+second Korda parent, BOM, Dev or platform artifact. Release CI verifies the same
+main-JAR digest across Linux x86_64, macOS arm64 and Windows x64 and runs each
+profile's required execution gate on the matching OS and CPU.
 
 Research completion, consumer compilation, default-O2 AOT mechanism success,
 documentation CI and a merged planning PR each prove their own narrow claim.

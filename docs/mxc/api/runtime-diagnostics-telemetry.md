@@ -2,7 +2,7 @@
 
 [API index and common rules](types-and-members.md) | [Exact catalog](public-api.json)
 
-This prospective Linux-only member reference is a design, not implemented product source. Every declaration inherits its catalog semantic policy and exact per-symbol Javadoc. Records explicitly override value methods where defensive copies, array content equality or redaction require it.
+This member reference specifies the prospective Java API. Platform-dependent diagnostics describe the selected runtime and the applicable acceptance profile. Every declaration inherits its catalog semantic policy and exact per-symbol Javadoc. Records explicitly override value methods where defensive copies, array content equality or redaction require it.
 
 
 ### io.github.izuloom.korda.mxc.ErrorCode
@@ -374,7 +374,7 @@ Advisory Bubblewrap private-network tooling capability; runtime namespace policy
 public record PlatformSupport(boolean supported, Optional<String> reason, List<BackendId> availableMethods, Optional<BubblewrapNetworkSupport> bubblewrapNetwork)
 ```
 
-Exact fields of the Linux C ABI platform-support response; Java does not invent Node-only Windows probe fields.
+Exact fields of the local C ABI platform-support response.
 
 **Validation:** Non-null and immutable-value rules apply.
 
@@ -410,8 +410,8 @@ Detached verified runtime identity and loader diagnostics; reading it cannot swi
 | `public String nativeVersion()` | Native mxc_version package version, not ABI negotiation. Returns the immutable component without native access. |
 | `public String upstreamCommit()` | Full upstream commit SHA from the verified runtime manifest. Returns the immutable component without native access. |
 | `public String abiFingerprint()` | Verified normalized ABI identity. Returns the immutable component without native access. |
-| `public String runtimeId()` | Selected internal platform identity, linux-x86_64 or linux-aarch64; never a consumer Maven classifier. Returns the immutable component without native access. |
-| `public String targetTriple()` | Exact Rust GNU/Linux target triple. Returns the immutable component without native access. |
+| `public String runtimeId()` | Selected internal platform identity, `linux-x86_64`, `macos-aarch64` or `windows-x86_64`. Returns the immutable component without native access. |
+| `public String targetTriple()` | Exact Rust target triple for the selected runtime. Returns the immutable component without native access. |
 | `public Path libraryPath()` | Verified absolute loaded native-library path; explicit diagnostics only. Returns the immutable component without native access. |
 | `public boolean nativeImage()` | Whether this execution is the Native Image runtime. Returns the immutable component without native access. |
 | `public boolean equals(@Nullable Object other)` | Uses structural value equality; arrays compare by content. Null and another type compare false. |
