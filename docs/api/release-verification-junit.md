@@ -1,6 +1,6 @@
 # release-verification-junit · public Java declarations
 
-**REL-1 · Java 21 · revision 1.** The four public types below expose the integration surface. Compile with the public release-verification artifact and Jupiter API and Platform Launcher 6.1.3. Keep the test engine in the worker runtime. Declaration bodies carry no behavior. Each note is the required Javadoc contract and test mapping. All inputs are non-null, nulls fail with NullPointerException, malformed caller-supplied values with IllegalArgumentException.
+**REL-1 · Java 21 · revision 2.** The four public types below expose the integration surface. Compile with the public release-verification artifact and Jupiter API and Platform Launcher 6.1.3. Keep the test engine in the worker runtime. Declaration bodies carry no behavior. Each note is the required Javadoc contract and test mapping. All inputs are non-null, nulls fail with NullPointerException, malformed caller-supplied values with IllegalArgumentException.
 
 **ReleaseScenario · R13–R15.** id is the stable key within a launch target. level supplies the cumulative operation budget. mode selects completion requirements. iterations overrides level. durationSeconds is the active interval in whole seconds. parallelism bounds all workers together. ratePerSecond is the global start target. Only the three defaults with value -1 indicate absence. Convert explicit duration seconds to an ISO duration before passing annotation fields to ReleasePlan.resolve. Reject zero, invalid mode combinations, duplicate IDs and unsupported method shapes at discovery. The annotation creates exactly one release-tagged test. No parameterized, templated, inherited-ambiguous or dynamic scenarios.
 
@@ -45,7 +45,7 @@ public record ScenarioManifest(
         Map<String, String> methodsById, Set<String> requiredIds) {}
 ```
 
-**ScenarioDiscovery.discover · R13–R15.** Perform synchronous read-only discovery through the borrowed launcher and request, no invocation or mutation. Traverse release-tagged Jupiter leaves with a concrete MethodSource. Require a nonstatic, nonprivate, void method taking exactly one ReleaseContext. Reject resolution failures, extra, duplicate, missing, dynamic or ambiguous selected IDs with IllegalStateException. Return an immutable manifest. The host checks actual starts, final listener outcomes and sealed evidence separately. Do not infer execution from discovery. A native test image consumes the build JVM manifest. No runtime classpath scan.
+**ScenarioDiscovery.inspect and discover · R13–R15, R37.** inspect validates a borrowed TestPlan without execution, rediscovery or closing the launcher. discover delegates to inspect(launcher.discover(request),requiredIds) and returns only the manifest. For a one-pass JVM run the host discovers once, calls inspect, then executes that original plan once. Perform synchronous read-only discovery through the borrowed launcher and request, no invocation or mutation. Traverse release-tagged Jupiter leaves with a concrete MethodSource. Require a nonstatic, nonprivate, void method taking exactly one ReleaseContext. Reject resolution failures, extra, duplicate, missing, dynamic or ambiguous selected IDs with IllegalStateException. Return an immutable manifest. The host checks actual starts, final listener outcomes and sealed evidence separately. Do not infer execution from discovery. A native test image consumes the build JVM manifest. No runtime classpath scan.
 
 ```java
 package io.github.izuloom.korda.release.junit;
@@ -53,9 +53,12 @@ package io.github.izuloom.korda.release.junit;
 import java.util.Set;
 import org.junit.platform.launcher.Launcher;
 import org.junit.platform.launcher.LauncherDiscoveryRequest;
+import org.junit.platform.launcher.TestPlan;
 
 public final class ScenarioDiscovery {
     private ScenarioDiscovery() { throw new UnsupportedOperationException(); }
+    public static ScenarioManifest inspect(
+            TestPlan plan, Set<String> requiredIds) { throw new UnsupportedOperationException(); }
     public static ScenarioManifest discover(
             Launcher launcher, LauncherDiscoveryRequest request,
             Set<String> requiredIds) { throw new UnsupportedOperationException(); }
@@ -96,4 +99,7 @@ public final class ReleaseExtension
 }
 ```
 
-**Worker binding · R13–R15.** Use root store namespace (ReleaseExtension.class, planDigest, pipeline, job, attempt, target) with key runner. The test store uses the same namespace with key equal to ExtensionContext.getUniqueId(). Configure one launch per target. Host-provided absolute files korda.release.plan and korda.release.identity carry, respectively, a JSON object with schemaVersion=1, policy, plan, target and manifest, and the v1 Identity object. Match identity, policy, plan, target and manifest exactly before executing. The isolated directory korda.release.output receives one new file named SHA-256(UTF-8 unique ID) followed by .json containing the corresponding Evidence object, written atomically. The host's independent listener joins results by the same unique ID and compares the required set. Missing evidence, late registrations, disabled tests and failures elsewhere in the test container can only weaken the decision. Use release-verification v1 serialization, digest and time rules. Never rely on the worker file alone as authorization.
+**Worker binding · R13–R15.** Use root store namespace (ReleaseExtension.class, planDigest, pipeline, job, attempt, target) with key runner. The test store uses the same namespace with key equal to ExtensionContext.getUniqueId(). Configure one launch per target. Host-provided absolute files korda.release.plan and korda.release.identity carry, respectively, a JSON object with schemaVersion=1, policy, plan, target, manifest, environmentDigest and toolVersion, and the v1 Identity object. Match identity, policy, plan, target and manifest exactly before executing. The isolated directory korda.release.output receives one new file named SHA-256(UTF-8 unique ID) followed by .json containing the corresponding Evidence object, written atomically. The host's independent listener joins results by the same unique ID and compares the required set. Missing evidence, late registrations, disabled tests and failures elsewhere in the test container can only weaken the decision. Use release-verification v1 serialization, digest and time rules. Never rely on the worker file alone as authorization.
+
+
+**R37.** The isolated output directory is the parent of `runner/`, the empty WorkerInput output root. Its immutable fixture sibling is `fixtures/`, under the same protected parent as the output directory. The host provisions both before launch, including for a run with no replay. Never accept path values from an annotation. The root store owns the runner through launch closure. Correlate descriptor IDs by string value. Do not compare TestPlan object references for listener equivalence.

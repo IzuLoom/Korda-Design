@@ -742,8 +742,8 @@
     },
     {
       "artifact": "release-verification",
-      "revision": 1,
-      "sha256": "f0ba3a33fc89a030da3cdc778acf9f176081b104b5b4095229f22ffc01cbb826",
+      "revision": 2,
+      "sha256": "25ecbb4ca3203144f09b59b119fb8ccd81e66dec8e23e781fb47ba2f2c54ac10",
       "topLevel": [
         "io.github.izuloom.korda.release.ArtifactVerifier",
         "io.github.izuloom.korda.release.Bucket",
@@ -751,6 +751,7 @@
         "io.github.izuloom.korda.release.Check",
         "io.github.izuloom.korda.release.Counts",
         "io.github.izuloom.korda.release.Decision",
+        "io.github.izuloom.korda.release.Direction",
         "io.github.izuloom.korda.release.Evidence",
         "io.github.izuloom.korda.release.EvidenceReader",
         "io.github.izuloom.korda.release.EvidenceSink",
@@ -765,21 +766,23 @@
         "io.github.izuloom.korda.release.ReleaseGate",
         "io.github.izuloom.korda.release.ReleasePlan",
         "io.github.izuloom.korda.release.Replay",
+        "io.github.izuloom.korda.release.ReportFacts",
         "io.github.izuloom.korda.release.ReportWriter",
         "io.github.izuloom.korda.release.Resolved",
         "io.github.izuloom.korda.release.ScenarioKey",
         "io.github.izuloom.korda.release.ScenarioRunner",
         "io.github.izuloom.korda.release.Settings",
-        "io.github.izuloom.korda.release.Verdict"
+        "io.github.izuloom.korda.release.Verdict",
+        "io.github.izuloom.korda.release.WorkerInput"
       ],
-      "classCount": 26,
-      "publicMemberCount": 185,
-      "abiSha256": "5b610c0233fc57d3cd8b3154e864b7a03727c91052aed74b391b81ed192f2ea2"
+      "classCount": 29,
+      "publicMemberCount": 212,
+      "abiSha256": "ac48bbec8cbfc616be87cb3b8155c399ceae7ca2256c3903aeb7264ad09336cc"
     },
     {
       "artifact": "release-verification-junit",
-      "revision": 1,
-      "sha256": "42d8cdd999fad829181c3692c3842c415c8a5ed0b6287639e466ed808af6d5ad",
+      "revision": 2,
+      "sha256": "f130de7d51a84c96facf0b8d35ca9049b27ad2adf74de9c27b8264b3b3b5c10c",
       "topLevel": [
         "io.github.izuloom.korda.release.junit.ReleaseExtension",
         "io.github.izuloom.korda.release.junit.ReleaseScenario",
@@ -787,13 +790,13 @@
         "io.github.izuloom.korda.release.junit.ScenarioManifest"
       ],
       "classCount": 4,
-      "publicMemberCount": 19,
-      "abiSha256": "c6ade2acff986ec656e5a72b76217a6f5388b1b443c6fe604c5f22456fb6da22"
+      "publicMemberCount": 20,
+      "abiSha256": "736c229aaca13505bd21a72e51538ae5f69d73cfbe2f18216af74ee9684f60b3"
     },
     {
       "artifact": "release-gradle-plugin",
-      "revision": 1,
-      "sha256": "55ae518bea49c3d28e5aa805eb64f265dc6d72b424a8e934c7b1a6b984a9bc61",
+      "revision": 2,
+      "sha256": "25906332b892c4e9d2c32daa58ad67f9c397ff2e2ca0618033881a9de781c573",
       "topLevel": [
         "io.github.izuloom.korda.release.gradle.ReleaseVerificationExtension",
         "io.github.izuloom.korda.release.gradle.ReleaseVerificationPlugin"

@@ -1,6 +1,6 @@
 # release-verification · public Java declarations
 
-**REL-1.1–1.3 · Java 21 · revision 1.** These declarations define the complete exported API. Throwing bodies permit declaration compilation. They specify no runtime fallback. Every following member note is required Javadoc content and names the acceptance fixtures. No package members, builders or overloads beyond these signatures are public.
+**REL-1.1–1.3 · Java 21 · revision 2.** These declarations define the complete exported API. Throwing bodies permit declaration compilation. They specify no runtime fallback. Every following member note is required Javadoc content and names the acceptance fixtures. No package members, builders or overloads beyond these signatures are public.
 
 Each record exposes exactly its component-order public canonical constructor, named accessors and standard component-based equals, hashCode and toString. Validate shape in the constructor, copy collections recursively into unmodifiable snapshots, and preserve ordered list positions. This contract applies also to components read from serialized data. Accessors never transfer ownership of an input file or service. Values are thread-safe, nulls anywhere fail with NullPointerException, malformed shapes and arithmetic outside the specified range fail with IllegalArgumentException. Optionals represent absence. Enum names are stable and case-sensitive. Neither implicit ordinals nor the textual rendering of a record is a persistence format. Document implicit record members and enum values()/valueOf(String) on their owner. Test each constructor, accessor, equality and copy rule in the cases assigned below, including round-trip, invalid input and mutation of the source collection.
 
@@ -242,10 +242,17 @@ public interface ArtifactVerifier {
 package io.github.izuloom.korda.release;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.util.Map;
+import java.util.Set;
 
 @FunctionalInterface
 public interface EvidenceReader {
+    static EvidenceReader junitXml(ReportFacts facts, Set<String> leafIds) { throw new UnsupportedOperationException(); }
+    static EvidenceReader jmh(ReportFacts facts, String benchmark, Map<String,String> params,
+            String mode, String unit, BigDecimal threshold, Direction direction) { throw new UnsupportedOperationException(); }
+    static EvidenceReader korda(ReportFacts facts) { throw new UnsupportedOperationException(); }
     Evidence read(Path file, Identity expected, String producer, String schema) throws IOException;
 }
 ```
@@ -270,7 +277,7 @@ package io.github.izuloom.korda.release;
 
 public interface ScenarioRunner extends AutoCloseable {
     static ScenarioRunner create(
-            Policy policy, ReleasePlan plan, Identity id, EvidenceSink sink) { throw new UnsupportedOperationException(); }
+            Policy policy, ReleasePlan plan, Identity id, WorkerInput input, EvidenceSink sink) { throw new UnsupportedOperationException(); }
     ReleaseContext open(ScenarioKey key);
     @Override void close();
 }
@@ -321,3 +328,36 @@ public interface ReportWriter {
 ```
 
 **Boundary examples for R07 and R10.** Encode every Duration with its normalized java.time.Duration.toString() value, UTC instants with Instant.toString(), optional absence by omitted field, integral values with canonical decimal digits. Sort the floors map as an array of objects with fields key and value in that order, since ScenarioKey is a structured key. Render required as an array ordered by id and target. Use the configured protected policy hash in every plan. An EvidenceSink accepts records from the scenario worker before the protected verifier resolves cleanup. For callbacks, capture the environment fingerprint at runner creation and assign cleanupRef as SHA-256 of the canonical two-element array of Identity and ScenarioKey. Host supervision must join this reference to actual cleanup. A passing in-process callback alone is insufficient.
+
+### Host inputs for a real worker and report readers
+
+**WorkerInput · R34–R35.** Supply the absolute immutable fixture directory and a distinct, private, empty output directory for this runner. The runner validates both roots and their ownership before admission. Never derive either from the process working directory. The protected controller supplies a verified lowercase SHA-256 environmentDigest and the exact runner toolVersion (1–128 printable ASCII characters, excluding spaces). An absent or invalid profile blocks creation. Input construction validates shape only. The host retains the directory trees. The runner owns every handle it opens. No path enters the portable Evidence.
+
+```java
+package io.github.izuloom.korda.release;
+
+import java.nio.file.Path;
+
+public record WorkerInput(Path fixtureRoot, Path outputRoot, String environmentDigest, String toolVersion) {}
+```
+
+**ReportFacts · R36.** Required protected process facts bound to one external assignment. Use immutable, independently measured bytes, an exact ScenarioKey and authenticated exit, start, end, cleanup correlation, version and expected digest. rawSha256 is the digest of the *input file*, distinct from any raw trace hash embedded in an Evidence document. Reject blank identity fields, invalid shapes, digest syntax and reversed times at construction. An absent terminal observation cannot be fabricated to produce these inputs.
+
+```java
+package io.github.izuloom.korda.release;
+
+import java.time.Instant;
+
+public record ReportFacts(ScenarioKey key, String toolVersion, Instant start, Instant end, int exit,
+        String rawSha256, String environmentDigest, String cleanupRef) {}
+```
+
+**Direction · R36.** LOWER means score at most threshold. HIGHER means score at least threshold. Use decimal comparison including equality.
+
+```java
+package io.github.izuloom.korda.release;
+
+public enum Direction { LOWER, HIGHER }
+```
+
+**EvidenceReader factories · R36.** The immutable, thread-safe readers are part of the core. The host may still supply its own functional adapter. Copy the nonempty XML leaf set or complete JMH parameter map at construction and validate the control inputs. No file access until read. For each factory permit exactly its schema, junit-xml/1, jmh-json/1 or korda-release/1, respectively. Follow the exact leaf syntax, ONCE count projection, outer identity comparison and reason precedence in the [rehearsal contract](../libraries/release.md#rehearsal-decisions). A transport redelivery is deduplicated by the trusted host before evaluation. Fail closed on unreadable or malformed files. A cleanup reference is not proof of completion.

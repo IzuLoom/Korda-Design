@@ -1,6 +1,6 @@
 # Public Java contract directory
 
-The 34 executable library, starter and build-tool surfaces below contain **591 public top-level types**. Nested declarations and the Java members generated for records and enums are included in the binary check. The optional [BOM](../libraries/engineering.md#bom) is a POM with no Java types. The existing MXC artifact is consumed without redefining its API. These are candidate signatures. No product module is implemented here.
+The 34 executable library, starter and build-tool surfaces below contain **594 public top-level types**. Nested declarations and the Java members generated for records and enums are included in the binary check. The optional [BOM](../libraries/engineering.md#bom) is a POM with no Java types. The existing MXC artifact is consumed without redefining its API. These are candidate signatures. No product module is implemented here.
 
 Use one Markdown declaration per Java compilation unit. Method bodies that only throw are structural syntax for the documentation checker. Never copy a stub into a product, run it as an example, publish it or use it to resolve a product dependency. The exact declarations in this directory settle names, generic bounds, parameter order, returns, public visibility, exceptions and overloads. The linked contract governs behavior, failure transitions, resource ownership, defaults and test obligations. Earlier shorthand such as `S<T>`, abbreviated record examples and partial interface diagrams always expand to these declarations. Required annotations and framework metadata documented next to a declaration are also normative. Do not add public members to solve an implementation problem.
 
@@ -29,8 +29,8 @@ Use one Markdown declaration per Java compilation unit. Method bodies that only 
 | [harness-spring-boot-starter](harness-spring-boot-starter.md) | [harness-tools](../libraries/harness-tools.md#harness-spring-boot-starter) | 25 | 2 | 2 | 17 |
 | [ci-executor](ci-executor.md) | [ci](../libraries/ci.md#ci-executor) | 25 | 26 | 26 | 202 |
 | [ci-gitlab](ci-gitlab.md) | [ci](../libraries/ci.md#ci-gitlab) | 25 | 4 | 4 | 19 |
-| [release-verification](release-verification.md) | [release](../libraries/release.md#release-verification) | 21 | 26 | 26 | 185 |
-| [release-verification-junit](release-verification-junit.md) | [release](../libraries/release.md#release-verification-junit) | 21 | 4 | 4 | 19 |
+| [release-verification](release-verification.md) | [release](../libraries/release.md#release-verification) | 21 | 29 | 29 | 212 |
+| [release-verification-junit](release-verification-junit.md) | [release](../libraries/release.md#release-verification-junit) | 21 | 4 | 4 | 20 |
 | [release-gradle-plugin](release-gradle-plugin.md) | [release](../libraries/release.md#release-gradle-plugin) | 21 | 2 | 2 | 14 |
 | [documents-api](documents-api.md) | [documents](../libraries/documents.md#documents-api) | 25 | 19 | 19 | 107 |
 | [documents-html](documents-html.md) | [documents](../libraries/documents.md#documents-html) | 25 | 1 | 1 | 3 |
@@ -43,7 +43,7 @@ Use one Markdown declaration per Java compilation unit. Method bodies that only 
 
 ## Contract verification
 
-[index.json](index.json) is the maintained type ownership and fingerprint manifest. Each `sha256` hashes the exact UTF-8 Markdown blob. The `topLevel` list is sorted by fully qualified name. The `abiSha256` input consists of the public declaration listing from JDK 27.0.1.1 `javap -public -constants -s` for all probe class files ordered by relative path. Drop blank and Compiled-from lines, trim line ends and beginnings, join by LF including the final LF, then hash UTF-8. Count `descriptor:` lines. This includes compiler-supplied members and synthesized bridges. Total 629 class files and 4,335 descriptors. These counts are declaration checks only. No runtime coverage is inferred.
+[index.json](index.json) is the maintained type ownership and fingerprint manifest. Each `sha256` hashes the exact UTF-8 Markdown blob. The `topLevel` list is sorted by fully qualified name. The `abiSha256` input consists of the public declaration listing from JDK 27.0.1.1 `javap -public -constants -s` for all probe class files ordered by relative path. Drop blank and Compiled-from lines, trim line ends and beginnings, join by LF including the final LF, then hash UTF-8. Count `descriptor:` lines. This includes compiler-supplied members and synthesized bridges. Total 632 class files and 4,363 descriptors. These counts are declaration checks only. No runtime coverage is inferred.
 
 **Probe environment** · Linux x64, OpenJDK 27.0.1.1 archive SHA-256 `82172b79a4e4a8546e2538c525b63e020f419922a5d30f9873bbb832ce95637b` checked against the publisher. Use real public JUnit Jupiter API and Platform (6.1.3), OpenTest4J 1.3.0, API Guardian 1.1.2, Gradle 9.8.1 distribution and Servlet API 6.1.0 for host-only signatures. No application classpath, annotation processor, test runtime or network lookup in the checker. Its temp tree is never an artifact repository. Compiling type references in this documentation model does not relax the actual Central-only rule.
 
