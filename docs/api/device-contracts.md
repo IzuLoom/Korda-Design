@@ -1,6 +1,6 @@
 # device-contracts public Java declarations
 
-DEV-C01 revision 1 · wire v1 · `io.github.izuloom.korda:device-contracts:0.1.0` · Java 17 baseline · JDK only.
+DEV-C01 revision 3 · declaration revision 2 · wire v1 · `io.github.izuloom.korda:device-contracts:0.1.0` · Java 17 baseline · JDK only.
 
 Each fenced unit is a public declaration specimen. Throwing bodies permit signature compilation only. Every description and verification line applies to the complete following member set, including canonical constructor, component accessors, enum constants and inherited value operations. Carry those constraints into declaration Javadoc, adding parameter, return and exception details at the member itself. No bean setters, extra constructors or implicit routable names.
 
@@ -380,6 +380,10 @@ Verification · DEV-T01, DEV-G01, DEV-G02, DEV-G03.
 
 Decide under current policy for a verified subject, full capability, fixed target, call constraints and 64 lowercase hex digits of DEV-C01 dispatch digest. Recheck before a repeated reply. Never turn an exception, expiry or missing verdict into ALLOW.
 
+issueDownstream is a gateway-only operation. Require a NEW reservation, matching current lease, allowed invoke decision and a distinct owner-generated downstream ID. The trusted host atomically records the immutable upstream attempt, downstream grant and worker delivery binding while the reservation remains unconsumed. Return CallOptions containing the requested downstream ID, original effect key and trace ID, bounded deadline and fresh grant reference. Reject any mismatch or repeated issuance for a different attempt. A lost response never authorizes a second send. A worker-only implementation must fail issuance with ACCESS_DENIED.
+
+decideCancellation evaluates the independent CANCEL permission for the original principal, verified local grant, current invocation attempt, operation, digest and safe reason. The host resolves the authoritative delivery mapping by that attempt. A successful invoke decision grants no cancellation rights. Require a cancellable capability. Do not admit a new invocation or issue an alternative grant. An active receiving endpoint only signals its cancellation flag after ALLOW. Recheck revocation at use.
+
 ```java
 package io.github.izuloom.korda.device;
 
@@ -388,10 +392,14 @@ import java.util.concurrent.CompletionStage;
 public interface DeviceAuthorizer {
     CompletionStage<Decision> decide(Principal principal, Capability method, Endpoint target,
                                       CallOptions options, String digest);
+    CompletionStage<CallOptions> issueDownstream(Dispatch original, Lease owner,
+                                                  Reservation reservation, Decision decision,
+                                                  String downstreamRequestId);
+    CompletionStage<Decision> decideCancellation(Dispatch original, String reason);
 }
 ```
 
-Verification · DEV-W03, DEV-G01, DEV-G02.
+Verification · DEV-W03, DEV-G01, DEV-G02, DEV-D16, DEV-D17, DEV-D18.
 
 ## ConnectionRegistry
 
@@ -527,17 +535,23 @@ Verification · DEV-W03, DEV-P02, DEV-T04.
 
 Forward exactly one authorized hop to the recorded owner. Recheck lease on arrival and reject a second hop with STALE_ROUTE. Resolve a known completed result through fresh authorization. Convert lost post-send authority to UNKNOWN.
 
+forward returns immediately with a non-null Forward. Its accepted stage completes once after verified durable owner reservation or authorized observation of that reservation. On rejection before acceptance both accepted and result fail with the same sanitized DeviceException. After acceptance, result returns a single DispatchResult or an exceptional observation on loss. Progress, cancellation and terminal notifications follow CallHandle rules. Use the upstream call identity for observations and CancelAck. A cancelled observer cannot release the dispatch or issue a Cancel. Relay transport must authenticate both nodes. A WebSocket client cannot submit a Dispatch or choose a hop count.
+
 ```java
 package io.github.izuloom.korda.device;
 
 import java.util.concurrent.CompletionStage;
 
 public interface GatewayRelay {
-    CompletionStage<DispatchResult> forward(Lease owner, Dispatch request);
+    Forward forward(Lease owner, Dispatch request);
+
+    interface Forward extends CallHandle<DispatchResult> {
+        CompletionStage<Void> accepted();
+    }
 }
 ```
 
-Verification · DEV-G03, DEV-T04.
+Verification · DEV-G03, DEV-T04, DEV-D16, DEV-D18.
 
 ## Reservation
 
@@ -559,6 +573,8 @@ Verification · DEV-W03, DEV-W05, DEV-T04.
 
 reserve serializes with ownership changes and returns a fresh, pending or completed reservation. Reject changed bytes under an existing key. consume atomically verifies live grant, lease and revocation state and returns true exactly once for the eligible handler. complete persists only for an already consumed entry, idempotently accepting identical results and quarantining conflicts. Recovery of an unresolved outcome never automatically repeats an effect.
 
+rejectBeforeConsume attempts a conditional terminal denial of a NEW, still RESERVED dispatch. Compare dispatch key, digest, original owner and revision under the same serialized fence as consume. Persist the safe failure and release its durable quota atomically. Return true on this winning transition or identical committed pre-consume denial. Return false on a different winning transition or changed owner. No caller may infer non-delivery from false or an indeterminate write. A worker must never run after a terminal denial.
+
 ```java
 package io.github.izuloom.korda.device;
 
@@ -568,10 +584,12 @@ public interface DispatchJournal {
     CompletionStage<Reservation> reserve(Lease owner, Dispatch request);
     CompletionStage<Boolean> consume(Reservation reservation, Lease owner, Decision decision);
     CompletionStage<Void> complete(Reservation reservation, DispatchResult result);
+    CompletionStage<Boolean> rejectBeforeConsume(Reservation reservation, Lease owner,
+                                                   Problem failure);
 }
 ```
 
-Verification · DEV-W03, DEV-W05, DEV-G03, DEV-T04.
+Verification · DEV-W03, DEV-W05, DEV-G03, DEV-T04, DEV-D16, DEV-D18.
 
 ## Receipt
 

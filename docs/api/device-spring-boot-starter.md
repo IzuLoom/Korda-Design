@@ -1,6 +1,6 @@
 # device-spring-boot-starter public Java declarations
 
-DEV-C01 revision 1 · `io.github.izuloom.korda:device-spring-boot-starter:0.1.0` · Java 25 baseline. Public transport API `io.github.izuloom.korda:device-contracts:0.1.0`. Host graph uses Spring Boot 4.2.0, Framework 7.1.0 and Jackson Core 3.1.8. No JDK connector or execution implementation on this classpath.
+DEV-C01 revision 3 · declaration revision 2 · `io.github.izuloom.korda:device-spring-boot-starter:0.1.0` · Java 25 baseline. Public transport API `io.github.izuloom.korda:device-contracts:0.1.0`. Host graph uses Spring Boot 4.2.0, Framework 7.1.0 and Jackson Core 3.1.8. No JDK connector or execution implementation on this classpath.
 
 These declaration specimens describe Java linkage only. Required Spring metadata and package-private bean wiring are specified below the linkage declarations. The annotations are validated in the real Boot consumer. Signature-only compilation cannot establish registration or lifecycle behavior. Local nulls throw NullPointerException, malformed inputs IllegalArgumentException and invalid lifecycle IllegalStateException. Asynchronous failures use the DeviceException problem contract. Carry all member-specific constraints below into Javadoc.
 
@@ -8,11 +8,15 @@ These declaration specimens describe Java linkage only. Required Spring metadata
 
 A thread-safe host-managed gateway. accept authenticates a pending upgrade, associates the exact transportId and Principal, and takes responsibility for closing Evidence after authentication. Never create a dispatchable lease during this step. register requires the original connection ID, principal, matching endpoint and a fully authorized manifest within 5 s. Claim once and complete only after publication. If publication fails, conditionally release only that lease and disconnect. Inherited DeviceClient.call resolves a current grant, rechecks policy and current owner, and applies the DEV-C01 dispatch, waiter and replay contract. disconnect is idempotent for an absent connection. It seals admission, releases pending waiters, withdraws only the matching publication and conditionally releases the lease. drain accepts 0…60000 whole ms, closes admission before waiting, preserves outbox entries and returns one stable stage across calls. Successful Void stages resolve normally. The host retains all injected resources.
 
+receiveRelay is a trusted host adapter entry point only. Disable it when multi-node mode is off. The authenticated cluster receiver passes the original Dispatch with hops=1. Require current local ownership and recompute grant, authorized principal and digest from trusted state. Never accept a relay via the device WebSocket route or a generated HTTP controller. Return GatewayRelay.Forward immediately, with the exact acceptance, progress, cancellation and completion behavior of DEV-C01. A wrong owner returns STALE_ROUTE before reservation. No further hop is allowed.
+
 ```java
 package io.github.izuloom.korda.device.spring;
 
 import io.github.izuloom.korda.device.DeviceClient;
+import io.github.izuloom.korda.device.Dispatch;
 import io.github.izuloom.korda.device.Evidence;
+import io.github.izuloom.korda.device.GatewayRelay;
 import io.github.izuloom.korda.device.Lease;
 import io.github.izuloom.korda.device.Manifest;
 import io.github.izuloom.korda.device.Principal;
@@ -22,12 +26,13 @@ import java.util.concurrent.CompletionStage;
 public interface DeviceGateway extends DeviceClient {
     CompletionStage<Principal> accept(Evidence proof);
     CompletionStage<Lease> register(Principal owner, Manifest manifest, String connectionId);
+    GatewayRelay.Forward receiveRelay(Lease owner, Dispatch request);
     CompletionStage<Void> disconnect(String connectionId);
     CompletionStage<Void> drain(Duration grace);
 }
 ```
 
-Verification · DEV-G01 through DEV-G04, DEV-P01 through DEV-P05, DEV-INTEROP.
+Verification · DEV-G01 through DEV-G04, DEV-P01 through DEV-P05, DEV-D18, DEV-INTEROP.
 
 ## DeviceGatewayAutoConfiguration
 

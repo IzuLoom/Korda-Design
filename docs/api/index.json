@@ -186,8 +186,8 @@
     },
     {
       "artifact": "device-contracts",
-      "revision": 1,
-      "sha256": "dbb11b72b348079116d275e13d25370350f185eeb3d4a86183248668fae1e578",
+      "revision": 2,
+      "sha256": "cec5d558fb4c922fb51ea0c2446700202a3b752d8721671ccfcef3cef24561ae",
       "topLevel": [
         "io.github.izuloom.korda.device.Ack",
         "io.github.izuloom.korda.device.CallHandle",
@@ -229,9 +229,9 @@
         "io.github.izuloom.korda.device.Services",
         "io.github.izuloom.korda.device.Verdict"
       ],
-      "classCount": 41,
-      "publicMemberCount": 230,
-      "abiSha256": "ae1adab67d962cee4d38bbd969b5b050d8fcb395aacaac7d2821ac49d28871e7"
+      "classCount": 42,
+      "publicMemberCount": 234,
+      "abiSha256": "ef8de8da28b2275cea9723acc08f00ab779c8963b57f01f532991cb3e578b407"
     },
     {
       "artifact": "device-client-jdk",
@@ -250,15 +250,15 @@
     },
     {
       "artifact": "device-spring-boot-starter",
-      "revision": 1,
-      "sha256": "0402559c7c01577fed1ec1603022652efc434816a7698e36f8ec0db225412477",
+      "revision": 2,
+      "sha256": "7e9aeefa708070348f4a018dea8e644bc31d1a3d98cf454d313e15449e9c3da3",
       "topLevel": [
         "io.github.izuloom.korda.device.spring.DeviceGateway",
         "io.github.izuloom.korda.device.spring.DeviceGatewayAutoConfiguration"
       ],
       "classCount": 2,
-      "publicMemberCount": 5,
-      "abiSha256": "f73de58cfc17639ae21d60a2f64ac70684dfd7fed6d3e310ba3875fb2b392255"
+      "publicMemberCount": 6,
+      "abiSha256": "7a440f8bc8e4a9dfb01ecb9f46fd83fd54770eb255c2b4ca2766de1fcbe8799a"
     },
     {
       "artifact": "execution-device",
