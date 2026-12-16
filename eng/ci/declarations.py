@@ -37,7 +37,7 @@ def units(path):
     return result
 
 
-def probe(key, item, doc, work, javac):
+def probe(key, item, doc, work, javac, listings=None):
     root = work / key
     out = root / "bin"
     out.mkdir(parents=True)
@@ -61,14 +61,18 @@ def probe(key, item, doc, work, javac):
         text=True, cwd=work)
     lines = [line.strip() for line in listing.splitlines()
              if line.strip() and not line.startswith("Compiled from")]
-    snapshot = sha256(("\n".join(lines) + "\n").encode()).hexdigest()
+    normalized = ("\n".join(lines) + "\n").encode("utf-8")
+    snapshot = sha256(normalized).hexdigest()
+    if listings is not None:
+        with (listings / (key + ".abi")).open("xb") as stream:
+            stream.write(normalized)
     return {"artifact": key, "sha256": sha256(doc.read_bytes()).hexdigest(),
             "abiSha256": snapshot, "classCount": len(paths),
             "publicMemberCount": sum(line.startswith("descriptor:") for line in lines),
             "topLevel": sorted(units(doc))}
 
 
-def run(artifacts, folder, work, javac, on_success, jobs):
+def run(artifacts, folder, work, javac, on_success, jobs, listings=None):
     pending = {a["id"]: a for a in artifacts if a["id"] != "bom"}
     complete = {"mxc"}
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
@@ -77,7 +81,7 @@ def run(artifacts, folder, work, javac, on_success, jobs):
             for name, item in list(pending.items()):
                 if set(item["public"]) <= complete:
                     doc = folder / (name + ".md")
-                    active[pool.submit(probe, name, item, doc, work, javac)] = name
+                    active[pool.submit(probe, name, item, doc, work, javac, listings)] = name
                     del pending[name]
             if not active:
                 raise ValueError(f"unresolved or cyclic declarations {sorted(pending)}")
@@ -92,7 +96,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--javac", required=True, help="absolute path to the JDK 27 compiler")
     parser.add_argument("--jobs", type=int, default=3, choices=range(1, 9))
+    parser.add_argument("--listings", type=Path, help="new external scratch directory for normalized ABI listings")
     args = parser.parse_args()
+    if args.listings is not None:
+        args.listings = args.listings.resolve()
+        if args.listings.is_relative_to(ROOT):
+            parser.error("use a fresh directory outside the Design checkout")
+        args.listings.mkdir(mode=0o700, parents=False, exist_ok=False)
     catalog = json.loads((ROOT / "docs/libraries/catalog.json").read_text())
     index = json.loads((ROOT / "docs/api/index.json").read_text())
     items = {entry["artifact"]: entry for entry in index["artifacts"]}
@@ -106,6 +116,6 @@ if __name__ == "__main__":
         print(f"{name}: {len(result['topLevel'])} types, {result['publicMemberCount']} descriptors")
 
     with tempfile.TemporaryDirectory() as scratch:
-        run(catalog["artifacts"], ROOT / "docs/api", Path(scratch), args.javac, verify, args.jobs)
+        run(catalog["artifacts"], ROOT / "docs/api", Path(scratch), args.javac, verify, args.jobs, args.listings)
     if items:
         raise ValueError(f"unverified declarations: {sorted(items)}")

@@ -67,3 +67,9 @@ The host signatures above were compiled with these SHA-256 inputs.
 | junit-platform-launcher-6.1.3.jar | `1dec64b1fc0b7c47a11302aa5b4d37d8160c041b396e27067709ce775601a7b6` |
 | opentest4j-1.3.0.jar | `48e2df636cab6563ced64dcdff8abb2355627cb236ef0bf37598682ddf742f1b` |
 | jakarta.servlet-api-6.1.0.jar | `8a31f465f3593bf2351531a5c952014eb839da96a605b5825b93dd54714c48c4` |
+
+## Reproduce individual work items
+
+Use the compiler invocation above with `--listings ../fresh-abi`. Choose a new directory outside both repositories. Use the files only after **all** declaration checks succeeded. One .abi file per Java artifact contains exactly the normalized bytes whose digest is recorded in the index. They are local scratch inputs for Plan's `--members` check. Do not commit, publish or execute the probe classes. Missing files, modified text, another javap format or a changed member require a new successful check. No runtime test result is inferred.
+
+The API entry's own revision and blob hash in the index identify the declaration. An older behavior revision mentioned in a signature preamble records its original input. Always apply the behavior revisions bound by the current catalog for the complete set of rules, including later implementation decisions. A change to the Java surface requires a new declaration revision and consumer review.
