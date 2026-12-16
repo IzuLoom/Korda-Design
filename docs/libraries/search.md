@@ -1,6 +1,6 @@
 # SEARCH-01 · Versioned search over authorized chunks
 
-Revision 1 · candidate · optional. Activate after a caller needs common citation semantics across engines or explicit access revocation and exact version filtering beyond a single native query. Use the existing store directly for simpler requirements. Each backend is independently installable. A plain JVM process and a Native Image consumer must both support the selected backend. Each backend reuses a mature engine for indexing and ranking.
+Revision 2 · candidate · optional. Activate after a caller needs common citation semantics across engines or explicit access revocation and exact version filtering beyond a single native query. Use the existing store directly for simpler requirements. Each backend is independently installable. A plain JVM process and a Native Image consumer must both support the selected backend. Each backend reuses a mature engine for indexing and ranking.
 
 ## search-api
 
@@ -170,3 +170,166 @@ Reviewed Central sources against the named commits on 2026-12-16. Reproduce with
 | pgvector | `1db3ab2ec83c3dd5c11941f0d8d0a1ce2ac95f7f9bfbf0df50cd8b4dff1f2a96` |
 
 A Linux x64 in-memory Python 3.15.2 probe with SQLite 3.53.1 exercised the exact FTS join, three tokenized rows for 中文索引, 中索文引, 中文索引, synthetic IDs a, b, c and the quoted 中文 phrase. Ordered results were a,c at equal BM25 −0.000001, then c during deletion, a,c after rollback and c after commit. This is mechanism evidence only. The actual JDBC binary, Lucene, PostgreSQL, locked POM graphs, policy enforcement and all native consumers remain unqualified. A new tokenizer, Unicode classification, codec, model, distance function or incompatible engine format creates a new profile and rebuild path. Preserve previous readers only for authorized migration.
+
+## Implementation decisions
+
+The v1 contract below fixes the bytes and ordering shared by the four public artifacts. The backend names select **separate** physical stores. No cross-engine transaction, automatic engine selection or implicit refresh from a product database is permitted.
+
+### 1. Frozen classification and offsets
+
+Generating the lexical table on the current build JVM would change results. A Linux x64 mechanism probe observed 145,378 single-token positions using Java 25 categories and 150,077 using Java 27. U+323B0 is unassigned on the former and a letter on the latter. Use the following exact format for scalar-v1 in search-api. The classifier is shared only through the published SearchFormat methods.
+
+```text
+allocate 278528 zero bytes
+for cp in 0..0x10ffff inclusive:
+    tag = 1 if cp in ASCII A..Z, a..z or 0..9
+          2 otherwise if Character.getType(cp) from JDK 25 is 1..11 inclusive
+          0 otherwise
+    table[cp >> 2] |= tag << (2 × (cp & 3))
+```
+
+Include surrogate slots as zero for stable indexing. Reject NUL and unpaired surrogates in inputs before use. At build time validate counts [968672, 62, 145378] and SHA-256 `117fe5bef48d8d2823630868917a617136076dc996f708b8cbe9fae7157dc4ce`. Package once at `io/github/izuloom/korda/search/scalar-v1.bin`. At first lexical use require the expected unique resource, length and digest, else fail UNAVAILABLE. No engine-local reconstruction. The [Java 25 category constants](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Character.html) cover letters, marks and numbers. Java 27 still compiles the product. The generator runs under a pinned Java 25 launcher.
+
+Scan input once from left to right. For tag 1, extend a maximal ASCII run and map A…Z to a…z by adding 32, without locale-dependent transforms. Prefix the term with `a`. Reject run length 257 rather than splitting or truncating. Tag 2 emits `u` and lowercase hexadecimal scalar digits with no padding. Flush a pending ASCII run before any other tag and at EOF. Tag 0 consumes no token position. Consecutive terms from this projection have position increment 1 even across punctuation. No case-folding outside ASCII, synonym injection, normalization, prefix, wildcard, stopword or query-language parsing. An argument such as `A OR B` becomes three literal terms. A query containing no terms is invalid. A stored chunk containing no terms is retained and contributes no lexical match.
+
+Index each chunk separately. The primitive lexer operates on ≤4096 scalar values. Text narrows this to ≤1024 and 1–64 emitted tokens. Standalone SearchFormat.tokens rejects invalid scalars with INVALID and excess input with LIMIT. Constructor shape errors are IllegalArgumentException, including a structurally invalid Text. If a complete document is divided through a word or phrase, v1 does not promise that every possible phrase remains visible. The indexing host selects sufficient overlap before publishing. Return the original immutable chunk locator. For Lucene use synthetic offsets `[i,i+1)` in token ordinal units with final offset equal to count. They are internal stream bookkeeping. Only DOC-01 scalar offsets can be returned to a consumer. Do not calculate an original source range from an engine byte offset.
+
+### 2. Frame layout, hash keys and validation order
+
+Use the DOC-01 framing `F` of a single strict UTF-8 string prefixed by four unsigned big-endian length bytes. All integer values, schema numbers, counts and optional flags use framed decimal notation. The strings 0 and 1 are the only allowed optional flags. Bounded decode rejects a sign, noncanonical leading zeros, overflow, wrong length, malformed encoding and trailing bytes. Four-byte lengths are unsigned, compared to the remaining bounded byte count **before** allocation. The following rows list successive fields. A nested record expands in place, with no class names.
+
+| Object | Exact order |
+| --- | --- |
+| Scope | domain, partition, epoch |
+| Profile | engine name, analyzer, model presence flag, model if present, dimensions |
+| IndexSpec | Scope, Profile. The SQL spec blob is F(1) followed by expanded IndexSpec. Lucene commit data stores the schema number separately. |
+| Payload | F(1), chunk ID, document domain, source ID, revision, rawHash, mediaType, parser, profileHash, textHash, page, block, start, end, quote, prefix, suffix |
+| Embedding | model, value count, each component as eight lowercase hex digits of Float.floatToRawIntBits. Preserve negative zero. Nonfinite values rejected before framing. |
+| Batch digest input | search-batch-v1, Scope, Profile, operation ID, expected generation, total mutation count, then the ordered mutation records |
+| Replacement | upsert, expanded DocumentVersion, entry count, each expanded Chunk **without payload schema field**, embedding presence, optional expanded Embedding |
+| Deletion | delete, domain, source ID, new revision |
+
+scopeHash hashes only expanded Scope. profileHash hashes expanded IndexSpec, excluding the schema field. requestHash hashes the entire batch digest input. All three yield 64 lowercase SHA-256 hex characters. The 32 MiB batch ceiling applies to that exact expanded preimage. Preflight via checked long addition, streaming into the hash after validation. Sort combined mutations by ASCII source ID once the domain has been fixed, entries by ASCII chunk ID. Empty replacement means a live source with zero rows. Reject duplicate (domain, source ID) within and across operations regardless of revision, duplicate chunk IDs, mismatched versions, undeclared embedding or missing vector. A rejected mutation leaves the previously staged batch unchanged. When an explicitly scoped Search operation receives a different domain, deny before storage. Standalone requestHash reports INVALID for the same input because it has no authorization context.
+
+For every SQL hit, extend the illustrative SELECT projections above with source and rev from the selected chunks row in that order. Lucene must use stored owner and versionKey in addition to cid doc values. Read all comparison fields in the result snapshot. A decoder verifies the payload size ≤65,536, schema, all shapes, recomputed DOC-01 identity and final position. Compare decoded ID and source revision against the row selected by the engine before releasing it. Recompute the profile pairing and ensure the requested version and scope still match. Treat an invalid stored payload as CORRUPT and stop the response. A hash collision or contradictory row is never resolved by taking an arbitrary first row. Payload integrity relies on trusted storage and restricted writers. A chunk hash intentionally omits context. It cannot establish that a prefix is authentic. A caller must still revalidate a citation against the original source.
+
+### 3. Transaction fence and durable outcomes
+
+Local begin reserves one slot by atomic transition. It does not hold a JDBC connection while the caller builds a batch. Each successful synchronous mutation belongs to the original thread. Reject foreign threads or duplicate operations with INVALID and any mutation after seal with CLOSED. A single close or commit transition wins by compare-and-set. Commit works from an immutable snapshot. Empty commit seals and aborts with INVALID. The exclusive persistent writer fence below is required in addition to the in-memory slot.
+
+```text
+commit(frozen):
+    verify WRITE, cancellation, deadline and spec
+    acquire persistent writer fence with remaining time
+    read receipt under this fence
+    if present and digest equal: reauthorize, return original receipt
+    if present and digest differs: fail CONFLICT
+    if actual generation != expected: fail CONFLICT
+    if generation == Long.MAX_VALUE: fail LIMIT
+    validate every new revision > durable head for that source
+    replace images, upsert heads including tombstones
+    append one receipt at generation + 1 and advance header
+    verify WRITE and time again
+    mark COMMIT_SENT before calling the engine's durable commit
+    complete or reconcile the commit
+    release engine locks and local slot, reauthorize before response
+```
+
+Each row applies independently of the engine.
+
+| Cut or failure | Required behavior |
+| --- | --- |
+| Before fence or staging failed | No durable changes. For pre-effect capacity use BUSY, bad shape INVALID, denied capability DENIED, cancelled request CANCELLED, elapsed timeout DEADLINE. |
+| After replacing rows but before COMMIT_SENT | Roll back the entire transaction or writer. If rollback cannot be confirmed quarantine the writer and reopen through reconciliation. No success from buffered rows. |
+| At or after COMMIT_SENT with transport, process or cancellation uncertainty | Mark IN_DOUBT to authorized observers. Preserve operation ID and digest. Do not allocate a new ID or automatically resubmit. Reopen the durable store under a new exclusive fence and inspect the same receipt. |
+| Durable state visible but disclosure revoked | Keep the committed rows and receipt. Return DENIED. Only a newly authorized RECONCILE lookup can disclose the outcome. |
+| Receipt exists with matching hash | Return the stored operation ID, hash and generation. The original request's expected generation can now be stale. Replaying does not increment generation. |
+| Receipt missing after fencing | Return empty only when the previous transaction can no longer commit. Re-submit the same bytes only on an explicit caller decision and with live WRITE authority. A competing newer revision still wins. |
+| Broken signature, duplicate receipt generation, missing contiguous generation, orphan payload or contradictory heads | CORRUPT. Stop admissions. Rebuild from verified sources in another location. No inferred success or mutation of damaged evidence. |
+
+Keep the local writer slot until rollback or durable resolution, or fail future mutation admission with IN_DOUBT while quarantined. An uncertain operation must be reconciled before handling new writes. Release locks before completing observer futures. When checks coincide before the commit fence, prioritize DENIED, then CANCELLED, then DEADLINE. A thrown cancellation callback is CANCELLED and a thrown policy callback is DENIED.
+
+Use a contiguous generation chain beginning at 1, retaining all receipts for a live incarnation. Validate uniqueness, count and min/max on reopen. Generation 0 requires no receipts. Retain immutable versioned source data externally. Tombstones outlive deleted payloads. Failure to persist an administrative diagnostic can never turn an unknown commit into a successful one.
+
+### 4. Query snapshots, cursor races and disclosure
+
+Use one deadline measured as monotonic elapsed time including admission and queueing, 30 seconds maximum. Reserve one of 16 reader permits before dispatch. Return BUSY on exhaustion and release permits on executor rejection, error, cancellation, timeout and success. Callbacks and policy hooks may not run an unbounded operation on an engine thread. The host supplies live Policy bound to the grant epoch, including a release-of-data decision serialized with revocation. Linearize policy authorization at the final affirmative permits call. Hold no map or engine lock across it. A host requiring stronger delivery guarantees must itself fence output delivery in the same revocation service. Never use a stale permit cached before a long read.
+
+Query evaluates only the caller's physical partition. Narrow by exact versions **inside** the engine before limiting. For explain require QUERY and EXPLAIN. Use the same topK sorted set and return empty outside it, regardless of page size. A live query takes one committed generation. Cached continuation verifies the current generation afresh. The final generation check is the read linearization point. A commit completing later may be ordered after the response. A caller starting after commit acknowledgement must observe the newer generation.
+
+Store only the bounded encoded topK results, next index, digest of normalized Query, bound grant reference, scope, per-open incarnation, generation and creation time. Normalize Text using its term sequence, retaining duplicates and order for phrases, sorting and deduplicating non-phrase tokens. Normalize Nearest with the embedding frames. Include version filters sorted by domain then ID, topK and pageSize, in the query digest with domain `search-query-v1` and a predicate tag. Encoded hit cost equals payload length plus four-byte length, one score-kind byte and eight bytes of score, using raw double bits. Charge all serialized metadata against the 16 MiB aggregate. No unbounded object graph retained in parallel.
+
+```text
+page(token):
+    require QUERY before all lookups
+    decode canonical 43-character unpadded base64url to 32 random bytes
+    locate token under short lock, reject foreign grants without spending it
+    pin expected generation and copy only bounded page offsets
+    release map lock, read live generation, recheck grant and time
+    enter short lock, verify same entry and unexpired absolute lifetime
+    compare generation, invalidate stale entry without returning content
+    consume token once and rotate only if another nonempty page remains
+    leave lock, double-check disclosure, return page or fail closed
+```
+
+Use a cryptographic random source initialized at runtime and reject a generated token collision before insertion. An invalid, consumed or unknown token gives EXPIRED to an authorized caller. A retained generation mismatch gives STALE. A known foreign token gives DENIED and remains available to its owner. A concurrent successful advance invalidates all other attempts with the same token. Set the cache age at initial query admission and account by framed lengths of scope, grant reference, digest, incarnation, generation, monotonic creation timestamp, index, count, plus the 32 token bytes and encoded hits. Use 32 random bytes as a lowercase hexadecimal incarnation, 64 lowercase hexadecimal digits for the request digest and unsigned decimal for the raw monotonic timestamp bits. Snapshot failures leave no partial token visible. Never extend the original 60-second lifetime on rotation. Evict least recently used complete entries, never a fragment of a result. If the final grant fails, revoke the entire remaining snapshot including any rotated token. No tokens survive process restart.
+
+### 5. Backend algorithms and concrete bindings
+
+**SQLite.** Use [SQLiteConfig](https://github.com/xerial/sqlite-jdbc/blob/fa41ae0cbb712f4bb79843aa58e6b0a453e82060/src/main/java/org/sqlite/SQLiteConfig.java). Its defaults include CREATE and OPEN_URI. Validate the absolute local path and parent before connection, then explicitly clear SQLiteOpenMode.CREATE and SQLiteOpenMode.OPEN_URI on the writer after selecting READWRITE. Reject ambiguous path syntax and verify file identity again. Disable loadable extensions, require WAL and set synchronous FULL per writer. Use read-only connections for queries with bounded busy timeout. Keep the explicit BEGIN IMMEDIATE transaction path in JDBC auto-commit mode with SQL COMMIT/ROLLBACK statements, avoiding a nested implicit transaction. Verify actual packaged FTS5 by executing a bounded read before serving.
+
+For each prevalidated source perform terms deletion via the by_source index **before** deleting chunks. Insert a replacement using `INSERT INTO chunks(cid,source,rev,payload) VALUES(?,?,?,?) RETURNING rid`. Close that result and insert the corresponding FTS row with that exact rid before processing the next entry. Update heads via `ON CONFLICT(source) DO UPDATE` guarded by increasing revision. Verify one changed row per source, then one row on the header CAS `UPDATE state SET generation=? WHERE singleton=1 AND generation=?`. Unique receipt insertion, header update and FTS mutations share one commit. Verify two anti-joins on rowid in the audit fixture and run `INSERT INTO terms(terms) VALUES('integrity-check')` on the disposable audit copy. SQLite WAL and rollback requirements follow [transaction behavior](https://sqlite.org/lang_transaction.html).
+
+Use [FTS5 BM25](https://sqlite.org/fts5.html#the_bm25_function) without weights or custom ranking. Feed only pre-encoded terms. For a phrase quote the entire sequence. For independent terms deduplicate and join individually quoted terms by AND. Its sign favors ascending order. A common phrase on the three-row fixture gives −0.000001, two common terms −0.000002. Never compute Lucene relevance by rescaling this score.
+
+**Lucene.** Reuse [IndexWriter](https://github.com/apache/lucene/blob/e9bf7d4ff571ccd9271c8c7d24943418f5c2ad52/lucene/core/src/java/org/apache/lucene/index/IndexWriter.java) and the directory's exclusive writer lock. Retain one writer per open writable store. A second writable open blocked on this lock returns BUSY. Entry cancellation does not interrupt a thread holding a shared NIO channel. Replace the owner's head and chunks through one updateDocuments block. A tombstone block contains a single head. Include receipt as an owner-free document and set commit user data before explicit commit. Store owner and version keys as indexed StringField values with Store.YES and store the payload for independent checking. Never use an internal document number as persistent ID. Reconciliation after a failed commit opens the last durable DirectoryReader with a new exclusive writer lock. Receipt and header must agree.
+
+Use a custom TokenStream consuming SearchFormat.tokens, call clearAttributes for every token and reset index to 0 on reuse. All canonical terms are ASCII and well below Lucene's length limit. Request score computation on a compound sort. [Lucene BM25Similarity](https://github.com/apache/lucene/blob/e9bf7d4ff571ccd9271c8c7d24943418f5c2ad52/lucene/core/src/java/org/apache/lucene/search/similarities/BM25Similarity.java) uses IDF `ln(1+(N−df+0.5)/(df+0.5))` and term contribution `weight−weight/(1+frequency/K)`, with `K=1.2×(0.25+0.75×length/averageLength)` using the engine-decoded norm. Use its actual float computation and losslessly widen to double. Never recompute or round for sorting. Phrase scoring is the engine's zero-slop phrase query. Retain one reference to the current reader. Acquire leases with tryIncRef, verify published identity again and retry on swap. Decrement in finally. After successful commit, publish the new reader under the generation barrier, then release the previous publisher reference. A refresh error blocks reads until reopened.
+
+**PostgreSQL.** Use one schema per scope/profile, constant schema identifiers selected by trusted deployment and pre-provisioned roles. Complete the vector table defined above with the following v1 tables. Qualify all data statements against the selected immutable namespace. On this profile the three-dimensional fixture is a concrete instantiation. Never run privileged changes through the Search API.
+
+```sql
+CREATE TABLE state (
+  singleton smallint PRIMARY KEY CHECK (singleton=1),
+  scope_key text COLLATE "C" NOT NULL,
+  spec bytea NOT NULL,
+  generation bigint NOT NULL CHECK (generation>=0)
+);
+CREATE TABLE heads (
+  source text COLLATE "C" PRIMARY KEY,
+  scope_key text COLLATE "C" NOT NULL,
+  rev bigint NOT NULL CHECK (rev>0),
+  deleted boolean NOT NULL
+);
+CREATE TABLE receipts (
+  op text COLLATE "C" PRIMARY KEY,
+  scope_key text COLLATE "C" NOT NULL,
+  hash text COLLATE "C" NOT NULL,
+  generation bigint NOT NULL UNIQUE CHECK (generation>0)
+);
+```
+
+On all four tables install a scope constant CHECK, ENABLE and FORCE ROW LEVEL SECURITY and the corresponding USING and WITH CHECK policy per designated role. Grant SELECT on all four, UPDATE(generation) on state, INSERT/UPDATE on heads, INSERT on receipts and INSERT/DELETE on chunks. Revoke default database TEMPORARY from PUBLIC in the isolated fixture and grant only the required USAGE on the approved schemas. The application role must lack table ownership, schema creation, temporary-table creation and the ability to switch to privileged roles. Remove PUBLIC grants to writable schemas and verify a read-only extension search path. Use `SHOW server_version_num`, pg_extension, pg_class, pg_policy and effective role/privilege checks plus the live cross-scope cases. Validate that pgvector operators resolve to the pinned extension. Connect with [pgJDBC verified TLS](https://jdbc.postgresql.org/documentation/ssl/). Never accept an unverified endpoint or a connection with preexisting uncommitted work.
+
+Before each SQL transaction set the intended isolation, enter explicit transaction scope, then bind remaining whole milliseconds with `set_config('statement_timeout',?,true)` and `set_config('lock_timeout',?,true)`, min 1 ms with an independent deadline. Read generation and results in the same repeatable-read snapshot. Use the singleton row fence for writes and uncertain-receipt checks. SQLSTATE 55P03 maps to BUSY before commit, 57014 to the observed CANCELLED or DEADLINE, 42501 to DENIED, 40001/40P01 to a known-aborted conflict, and class 08 after COMMIT_SENT to IN_DOUBT. Any ambiguous status takes precedence over treating a failed connection as a rollback.
+
+Bind the private copy via PGvector. Its [Java binary representation](https://github.com/pgvector/pgvector-java/blob/10a644487b7c438b6c18d8982dc2bc87b4560ab6/src/main/java/com/pgvector/PGvector.java) uses a big-endian 16-bit dimension, two zero bytes, then float32 values. The vendor constructor retains its input array. Copy on both sides of that boundary. Validate a double norm before statement preparation. Exact cosine distance is one minus the dot product divided by the product of norms. Rank using the **database** result, tie-breaking by C-collated ID. Use no approximate index, client-side post-filter or lookup that lacks scope binding. Verify the plan on the actual schema. Commit or roll back, restore JDBC properties and return a clean connection. On reset failure invalidate via Connection.abort on a separate bounded control executor and quarantine the connection instead of a normal pool return.
+
+### 6. Migration, invalidation and rollback
+
+Each rebuild has its own immutable destination identifier, schema, visibility epoch, profile hash, source high-water mark, verified generation and state `COPYING → REPLAYING → VERIFIED → ACTIVE → RETIRED`. Record checkpoints outside the new store in the host migration journal. Copy live sources and tombstones, re-authorize each source, process deterministic batches with durable receipts and replay later changes in revision order. Carry unresolved operations in the original route's reconciliation ledger. Never replay an old operation blindly against a fresh generation counter.
+
+The host fences writes before cutover, drains the last source changes and verifies exact source-head, chunk-ID and deletion manifests. A changed embedding model requires an independent authorized embedding run. Never relabel persisted bytes. Swap the host route by CAS on previous epoch, profile and high-water mark. Invalidating the previous grant epoch and closing old cursors precedes exposure under the new scope. A crash during copy resumes from the last verified receipt. A crash at cutover consults the host's durable CAS result rather than timestamps. Rollback requires a still-authorized predecessor caught up through every intervening tombstone. Otherwise disable the route and complete a fresh rebuild. Remove old files only after leases expire and the retention owner permits it.
+
+### 7. Independent binary observations
+
+The 2026-12-16 Linux x64 disposable probe used `javac --release 25 -proc:none` and the same synthetic three-source inputs on JVMs 25.0.5.1+2-jvmci-25.6-b29 and 27.0.1.1+4-22, headless, heap 256 MiB. These observations supplement the Python SQLite mechanism check. Neither run used a Korda implementation or live application database.
+
+| Mechanism | Observed results on both JVMs |
+| --- | --- |
+| SQLite JDBC 3.55.0.0, SQLite engine 3.55.0 | Temporary WAL file and FTS5 ASCII tokenizer. Phrase 中文 returned d3,d1 at −0.000001. Independent terms returned d3,d1,d2 at −0.000002. A deleted term row rolled back to a count of 3 and integrity-check completed. |
+| Lucene Core 10.6.1 | NIOFSDirectory, explicit updateDocuments and generation 1 commit, four encoded tokens per row, one-position increments. Phrase d3,d1 and independent d3,d1,d2 each scored 0.12139216 in the printed float representation. No incubator Vector API enabled. |
+| pgvector Java 0.1.6 and pgJDBC 42.7.15 | Local PGvector binary round-trip for [1.0,−0.0,−1.0] produced hex `000300003f80000080000000bf800000` and preserved signed zero. No live PostgreSQL server, RLS, TLS, SQL operator or transaction behavior was tested by this codec probe. |
+| Category table | Raw JVM 27 yielded [963973,62,150077] and hash `01808e83137493f4740b52951e3273fe314463ca9340b2090c27d3695584e523`. This is a rejected generator output for scalar-v1. JVM 25 measured the accepted digest above. |
+
+Observed binary JAR SHA-256 values for reproduction, separate from source archives and formal release verification, were SQLite `e3c658125a6faf6399baa84bb4418c739f4eab8266be9648c0c1a0df97ec2c0f`, Lucene `13a83b0285b887009bc9f5c02bef91638bf762dc43a74b612cb0cbcc8fe9606c`, pgvector `3ccd6a4114e9cbc9f811419bebf41df51d8963a742b7e495d51a7afc6c795504` and pgJDBC `9776fca62dfc84f312d5c1aff9791f6f3cf56d518a8eca4a3a8dca7a95ef8881`. All native, concurrency, isolation and product acceptance claims still require the execution matrix.
