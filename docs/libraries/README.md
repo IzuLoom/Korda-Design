@@ -30,3 +30,4 @@ The [Plan handoff](https://github.com/IzuLoom/Korda-Plan/blob/docs/headless-libr
 - [Workspace leases and content references](workspace.md)
 - [Skills and agent runtime contracts](harness.md)
 - [Release verification and promotion](release.md)
+- [DOC-01 · Bounded extraction and durable source positions](documents.md)
