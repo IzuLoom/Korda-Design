@@ -1,6 +1,6 @@
 # Korda library design
 
-[Public Java signatures](docs/api/README.md) · 34 artifacts, 588 public top-level types and the checkable ABI inventory.
+[Public Java signatures](docs/api/README.md) · 34 artifacts, 591 public top-level types and the checkable ABI inventory.
 
 Start with the [headless library design](docs/libraries/README.md) and [current phase](CURRENT-PHASE.md).
 Use one working PR per documentation repository targeting **`next`** only.

@@ -1,6 +1,6 @@
 # device-client-jdk public Java declarations
 
-DEV-C01 revision 1 · `io.github.izuloom.korda:device-client-jdk:0.1.0` · Java 25 baseline. Public dependency `io.github.izuloom.korda:device-contracts:0.1.0`. Jackson Core 3.3.0 remains internal.
+DEV-C01 revision 4 · declaration revision 2 · `io.github.izuloom.korda:device-client-jdk:0.1.0` · Java 25 baseline. Public dependency `io.github.izuloom.korda:device-contracts:0.1.0`. Jackson Core 3.3.0 remains internal.
 
 These are signature specimens only. Throwing bodies carry no implementation meaning. Use each description as the Javadoc contract for all listed members and inherited value accessors. Record components are final by value. Local nulls fail synchronously with NullPointerException, invalid shapes with IllegalArgumentException and invalid lifecycle with IllegalStateException. Transport operations fail through DeviceException as specified in DEV-C01. No public peer-selection, deserializer, worker-thread or credential defaults.
 
@@ -39,7 +39,7 @@ Verification · DEV-T01, DEV-T02.
 
 ## Connection
 
-A logical session survives authenticated reconnect. leaseEpoch returns the last installed positive fence, not a grant. status is an instantaneous observation governed by the DEV-C01 state machine. Only ONLINE admits inherited DeviceClient.call with the exact fixed endpoint and unique attempt ID. OFFLINE and SUSPECT return failed handles without dispatch. DRAINING and CLOSED reject new work. sendReceipt uses an existing immutable outbox entry under current delivery authorization. Accept only a verified same-stream contiguous Ack. A lower position leaves the row pending. Reject an impossible high Ack and keep the outbox on any lost response.
+A logical session survives authenticated reconnect. leaseEpoch returns the last installed positive fence, not a grant. status is an instantaneous observation governed by the DEV-C01 state machine. Only ONLINE admits inherited DeviceClient.call with the exact fixed endpoint and unique attempt ID. OFFLINE and SUSPECT return failed handles without dispatch. DRAINING and CLOSED reject new work. sendReceipt uses an existing immutable outbox entry under current delivery authorization. Accept only a verified same-stream contiguous Ack. A lower position leaves the row pending. offer sends exactly one connector-initiated metadata request, compares every returned field and returns the approved part size on success. It never starts the HTTPS transfer. The same ONLINE, deadline and admission rules apply. See DEV-R04 through DEV-R06. Reject an impossible high Ack and keep the outbox on any lost response.
 
 ```java
 package io.github.izuloom.korda.device.jdk;
@@ -47,6 +47,7 @@ package io.github.izuloom.korda.device.jdk;
 import io.github.izuloom.korda.device.Ack;
 import io.github.izuloom.korda.device.DeviceClient;
 import io.github.izuloom.korda.device.Receipt;
+import io.github.izuloom.korda.device.TransferOffer;
 import java.util.concurrent.CompletionStage;
 
 public interface Connection extends DeviceClient {
@@ -56,6 +57,7 @@ public interface Connection extends DeviceClient {
     long leaseEpoch();
     Status status();
     CompletionStage<Ack> sendReceipt(Receipt receipt);
+    CompletionStage<Long> offer(TransferOffer offer);
 }
 ```
 
@@ -75,7 +77,7 @@ Verification · DEV-T01, DEV-T02, DEV-T03.
 
 ## DeviceConnector
 
-Create an OFFLINE thread-safe connector without starting I/O. Require HttpClient.Redirect.NEVER and host trust checks. CredentialProvider authenticates outbound connections. The verifier and local authorizer check reverse calls before authoritative consume. Journal and inbox provide durable host state. Borrow the scheduler, worker pool, HTTP client, authorities and clock. register must run exactly once before connect and before service-table publication. connect claims one active profile, freezes its services and completes only after Registered. An overlapping connect fails fast. Permanent failure ends that attempt. Restart by explicitly constructing a fresh connector. After an established connection, temporary failures use the same logical Connection and new waiter maps.
+Create an OFFLINE thread-safe connector without starting I/O. Require HttpClient.Redirect.NEVER and host trust checks. CredentialProvider authenticates outbound connections. The verifier and local authorizer check reverse calls before authoritative consume. Journal and ReceiptReplay provide durable authority and sender state. Borrow the scheduler, worker pool, HTTP client, authorities and clock. register must run exactly once before connect and before service-table publication. connect claims one active profile, freezes its services and completes only after Registered and successful recovery of any advertised stream positions. An overlapping connect fails fast. Permanent failure ends that attempt. Restart by explicitly constructing a fresh connector. After an established connection, temporary failures use the same logical Connection and new waiter maps.
 
 ```java
 package io.github.izuloom.korda.device.jdk;
@@ -83,7 +85,7 @@ package io.github.izuloom.korda.device.jdk;
 import io.github.izuloom.korda.device.DeviceAuthenticator;
 import io.github.izuloom.korda.device.DeviceAuthorizer;
 import io.github.izuloom.korda.device.DispatchJournal;
-import io.github.izuloom.korda.device.ReceiptInbox;
+import io.github.izuloom.korda.device.ReceiptReplay;
 import io.github.izuloom.korda.device.Services;
 import java.net.http.HttpClient;
 import java.time.Clock;
@@ -96,7 +98,7 @@ import java.util.concurrent.ScheduledExecutorService;
 public final class DeviceConnector implements AutoCloseable {
     public DeviceConnector(HttpClient http, CredentialProvider credentials,
                            DeviceAuthenticator verifier, DeviceAuthorizer local,
-                           DispatchJournal journal, ReceiptInbox inbox,
+                           DispatchJournal journal, ReceiptReplay replay,
                            ScheduledExecutorService timers, Executor workers, Clock clock) { throw new UnsupportedOperationException(); }
     public void register(Services services) { throw new UnsupportedOperationException(); }
     public CompletionStage<Connection> connect(Profile profile) { throw new UnsupportedOperationException(); }

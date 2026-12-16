@@ -1,6 +1,6 @@
 # device-contracts public Java declarations
 
-DEV-C01 revision 3 · declaration revision 2 · wire v1 · `io.github.izuloom.korda:device-contracts:0.1.0` · Java 17 baseline · JDK only.
+DEV-C01 revision 4 · declaration revision 3 · wire v1 · `io.github.izuloom.korda:device-contracts:0.1.0` · Java 17 baseline · JDK only.
 
 Each fenced unit is a public declaration specimen. Throwing bodies permit signature compilation only. Every description and verification line applies to the complete following member set, including canonical constructor, component accessors, enum constants and inherited value operations. Carry those constraints into declaration Javadoc, adding parameter, return and exception details at the member itself. No bean setters, extra constructors or implicit routable names.
 
@@ -424,7 +424,7 @@ Verification · DEV-W05, DEV-T02, DEV-G03, DEV-G04.
 
 ## CatalogPage
 
-Return 0…limit authorized manifests, immutable and sorted by device, application and instance IDs. Empty next ends the snapshot. An opaque cursor binds subject, tenant, policy, service and revision. Do not reveal filtered counts.
+Return 0…limit authorized manifests, immutable and sorted by device, application and instance IDs. Exactly one cursor is present. An intermediate page supplies next. The last page, including an empty initial snapshot, supplies watchCursor only, bound to the original catalog cut. An opaque cursor binds subject, tenant, policy, service and revision. Do not reveal filtered counts.
 
 ```java
 package io.github.izuloom.korda.device;
@@ -432,7 +432,7 @@ package io.github.izuloom.korda.device;
 import java.util.List;
 import java.util.Optional;
 
-public record CatalogPage(List<Manifest> entries, Optional<String> next) {}
+public record CatalogPage(List<Manifest> entries, Optional<String> next, Optional<String> watchCursor) {}
 ```
 
 Verification · DEV-W01, DEV-G02.
@@ -453,7 +453,7 @@ Verification · DEV-G02, DEV-G04.
 
 ## ServiceCatalog
 
-publish compares the active owner, lease and manifest revision, suppressing exact duplicates. discover requires limit 1…100 and starts from Optional.empty(). watch accepts an authorized snapshot cursor, requires positive demand, serializes changes and terminates on stale authority, invalid cursor or overflow with RESYNC_REQUIRED. withdraw returns true only for a current matching publication. No delayed disconnect may hide a replacement.
+publish compares the active owner, lease and manifest revision, suppressing exact duplicates. discover requires limit 1…100 and starts from Optional.empty(). watch accepts only the terminal page’s watchCursor, requires positive demand, serializes changes and terminates on stale authority, invalid cursor or overflow with RESYNC_REQUIRED. withdraw returns true only for a current matching publication. No delayed disconnect may hide a replacement.
 
 ```java
 package io.github.izuloom.korda.device;
@@ -491,15 +491,18 @@ Verification · DEV-G02, DEV-G03, EXD-04.
 
 ## RouteResolver
 
-Return one authorized endpoint matching the complete capability before approval. Surface OFFLINE if an authorized route is unavailable. Return ACCESS_DENIED for a hidden target. Never choose an alternate instance after approval.
+Use a host-authenticated active origin lease only for LOCAL. Other modes require Optional.empty(). Revalidate the origin and caller together under the authority. Return one authorized endpoint matching the complete capability before approval. Surface OFFLINE if an authorized route is unavailable. Return ACCESS_DENIED for a hidden target. Never choose an alternate instance after approval.
 
 ```java
 package io.github.izuloom.korda.device;
 
 import java.util.concurrent.CompletionStage;
 
+import java.util.Optional;
+
 public interface RouteResolver {
-    CompletionStage<Endpoint> resolve(Principal caller, Selection choice, Capability requirement);
+    CompletionStage<Endpoint> resolve(Principal caller, Optional<Lease> origin,
+                                      Selection choice, Capability requirement);
 }
 ```
 
@@ -573,6 +576,8 @@ Verification · DEV-W03, DEV-W05, DEV-T04.
 
 reserve serializes with ownership changes and returns a fresh, pending or completed reservation. Reject changed bytes under an existing key. consume atomically verifies live grant, lease and revocation state and returns true exactly once for the eligible handler. complete persists only for an already consumed entry, idempotently accepting identical results and quarantining conflicts. Recovery of an unresolved outcome never automatically repeats an effect.
 
+joinDelivery is a read of the trusted delivery and reservation by the exact authenticated worker, owner epoch, downstream grant, request, target and digest. Never create a reservation in this call. NEW means this recorded delivery can compete for consumption. observe is the reauthorized non-creating read for original waiters. It returns IN_FLIGHT or COMPLETE, never NEW. Both reject missing or unauthorized rows, and neither can authorize an effect by itself. See DEV-R03.
+
 rejectBeforeConsume attempts a conditional terminal denial of a NEW, still RESERVED dispatch. Compare dispatch key, digest, original owner and revision under the same serialized fence as consume. Persist the safe failure and release its durable quota atomically. Return true on this winning transition or identical committed pre-consume denial. Return false on a different winning transition or changed owner. No caller may infer non-delivery from false or an indeterminate write. A worker must never run after a terminal denial.
 
 ```java
@@ -581,6 +586,8 @@ package io.github.izuloom.korda.device;
 import java.util.concurrent.CompletionStage;
 
 public interface DispatchJournal {
+    CompletionStage<Reservation> joinDelivery(Lease owner, Dispatch downstream);
+    CompletionStage<Reservation> observe(Dispatch request);
     CompletionStage<Reservation> reserve(Lease owner, Dispatch request);
     CompletionStage<Boolean> consume(Reservation reservation, Lease owner, Decision decision);
     CompletionStage<Void> complete(Reservation reservation, DispatchResult result);
@@ -617,15 +624,18 @@ Verification · DEV-W04, DEV-G04, EXD-09.
 
 ## ReceiptInbox
 
-Recheck sender and stream authorization, persist immutable bytes and both unique indexes transactionally, then acknowledge the committed contiguous prefix. Reject conflicting duplicates with IDEMPOTENCY_CONFLICT and quarantine the stream. The caller retains all unacknowledged data across failures.
+Recheck sender and stream authorization, persist immutable bytes and both unique indexes transactionally, then acknowledge the committed contiguous prefix. Reject conflicting duplicates with IDEMPOTENCY_CONFLICT and quarantine the stream. The caller retains all unacknowledged data across failures. Bind delivery to the actual presenting connection. positions reads only the current authorized contiguous prefixes for 0…64 requested streams in sorted order, including zero for an authorized empty stream. Never create receipts from a cursor. DEV-R04 and DEV-R05 cover both operations.
 
 ```java
 package io.github.izuloom.korda.device;
 
 import java.util.concurrent.CompletionStage;
 
+import java.util.List;
+
 public interface ReceiptInbox {
-    CompletionStage<Ack> accept(Principal sender, Receipt receipt);
+    CompletionStage<Ack> accept(Principal sender, Lease delivery, Receipt receipt);
+    CompletionStage<List<Ack>> positions(Principal sender, Lease delivery, List<Ack> requested);
 }
 ```
 
@@ -636,3 +646,45 @@ Verification · DEV-W04, DEV-G04, EXD-09.
 `INVALID_ARGUMENT` rejects malformed data. `UNSUPPORTED` rejects a known but unavailable capability. `ACCESS_DENIED` covers hidden and unauthorized resources. `APPROVAL_REQUIRED` pauses before any effect. `IDEMPOTENCY_CONFLICT` marks inconsistent reuse. `RESYNC_REQUIRED` invalidates a filtered catalog cursor. `DEADLINE_EXCEEDED` ends the caller wait. `UNKNOWN` requires reconciliation. `INTERNAL` is a sanitized local failure. All are non-retryable with zero delay. Only `BUSY`, `OFFLINE` and `STALE_ROUTE` before possible dispatch set retryable=true with 1000 ms default. A peer cannot grant retries by changing a field. Cover each code by an independent negative subcase under DEV-P02, DEV-G02, DEV-G03 and DEV-T04 as applicable.
 
 The registered service invocation bridge is the sole typed dispatch route between published artifacts. Evidence destruction and service invocation are explicit public operations, so consumers need no package access, reflection or source sharing. DEV-W01 must compile every signature, instantiate all values and invoke each handler from a separate Java 17 consumer. DEV-NATIVE repeats the contract behavior without fallback. Wire changes require the old and new peer checks in DEV-INTEROP.
+
+## ReceiptReplay
+
+The connector host owns its durable outbound positions. At each connection, pending returns an immutable sorted list of active stream IDs and last confirmed contiguous positions, after completing any host-only snapshot refresh. The list must fit the current registration or Resume message. prepare verifies the exact immutable pending row and records the offered upper bound before a send. It returns the durable highest offered sequence on that stream. reconcile validates the observed remote prefixes against local durable evidence and refreshes via the authorized host path when requested. Never advance an execution journal on a Snapshot alone. All three methods are scoped to the configured principal and endpoint. A host with no receipts returns no positions, rejects prepare with UNSUPPORTED and accepts only an empty, non-refresh observation.
+
+```java
+package io.github.izuloom.korda.device;
+
+import java.util.List;
+import java.util.concurrent.CompletionStage;
+
+public interface ReceiptReplay {
+    CompletionStage<List<Ack>> pending(Endpoint instance);
+    CompletionStage<Long> prepare(Lease delivery, Receipt receipt);
+    CompletionStage<Void> reconcile(Lease delivery, List<Ack> observed, boolean refreshRequired);
+}
+```
+
+Verification · DEV-R04, DEV-R05.
+
+## Transfer negotiation
+
+TransferOffer uses request and transfer IDs, an explicit direction relative to the connector, length 0…1099511627776, lowercase SHA-256, positive UTC expiry and opaque grant. TransferBroker is a host SPI for the accepted lease and principal. Its ready operation only reserves immutable metadata with the configured host. Return exactly 4194304 for the v1 part size. Never return a redirect or content. Reject unauthorized or changed offers before creating a second reservation. Rejection of a disabled broker yields UNSUPPORTED only for an authorized caller. See DEV-R06.
+
+```java
+package io.github.izuloom.korda.device;
+
+public record TransferOffer(String requestId, String transferId, Direction directionOfBytes,
+                            long length, String digest, long expiresMs, String grantRef) {
+    public enum Direction { UPLOAD, DOWNLOAD }
+}
+```
+
+```java
+package io.github.izuloom.korda.device;
+
+import java.util.concurrent.CompletionStage;
+
+public interface TransferBroker {
+    CompletionStage<Long> ready(Principal caller, Lease delivery, TransferOffer offer);
+}
+```
