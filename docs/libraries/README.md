@@ -35,3 +35,4 @@ The [Plan handoff](https://github.com/IzuLoom/Korda-Plan/blob/docs/headless-libr
 - [Device transport, registration and routing](device.md)
 - [Publication boundaries, build contracts and native consumers](engineering.md)
 - [Context capacity and model usage](usage.md)
+- [MCP protocol, directory and gateway](mcp.md)
