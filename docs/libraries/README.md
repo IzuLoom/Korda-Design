@@ -42,3 +42,4 @@ The [Plan handoff](https://github.com/IzuLoom/Korda-Plan/blob/docs/headless-libr
 - [Single-job execution on a host without Docker](ci.md)
 - [Connect explicit MCP tools to devices and controlled execution](mcp-bridges.md)
 - [Remote execution over an authenticated device](execution-device.md)
+- [Agent tool bridges and Spring assembly](harness-tools.md)
