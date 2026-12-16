@@ -1,6 +1,6 @@
 # Context capacity and model usage
 
-USG-01 · revision 1 · candidate. This is a single contract split across two existing artifacts, with zero new Maven coordinates. Consumption is an observed fact. Capacity is a prediction about a particular request. Prices, automatic debits, entitlements, budgets in currency and refunds remain host operations.
+USG-01 · revision 2 · candidate. This is a single contract split across two existing artifacts, with zero new Maven coordinates. Consumption is an observed fact. Capacity is a prediction about a particular request. Prices, automatic debits, entitlements, budgets in currency and refunds remain host operations.
 
 ## harness-api
 
@@ -102,3 +102,112 @@ Use [CountTokens](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/mod
 Use the adapter's instrumented BaseLlm boundary once per model invocation. Preserve the last available aggregate and compare final ADK Event metadata only as corroboration. A missing partial flag cannot determine finality. If transport observation is unavailable, qualify a single-send profile with SDK and continuation retries controlled and measured. Otherwise mark coverage gaps, including hidden retries and cancelled sends. Record metadata-only terminal responses without requiring text. Never invoke generation a second time to recover accounting. Capture an SDK snapshot if wire usage bytes are unavailable. Protect the raw object with a dedicated scoped encryption and retention policy.
 
 Operation GENERATE includes purpose ANSWER, SUBAGENT, COMPACT or RERANK. COUNT uses CountTokensResponse.totalTokens as counted input only. EMBED preserves EmbedContentResponse metadata, optional billableCharacterCount and per-embedding tokenCount/truncated in separate dimensions. Validate finite integral values before conversion and keep fractional values as raw measurements. CACHE_CREATE, CACHE_DELETE and unsupported LIVE have distinct mappings or UNKNOWN. Never apply the generation formula to another response type. External tool CPU, memory, storage, GPU, wall time and transfer metrics remain separately typed.
+
+## Implementation decisions
+
+### 1. Exact contract and trust boundary
+
+A single API publication owns this slice. The declaration revision freezes the wire-independent records. The sole consumer allowed to submit observations is the trusted provider adapter. The host acts as the retention authority. The ledger never infers ownership from a model response. Use one immutable tenant, application and provider partition per UsageLedger. The usage partition can aggregate agents, runs, model versions, projects and regions within that authorization boundary. Bind providerScope specifically to Cloud backend, project reference, location and API version, excluding secrets.
+
+Require a scope with runId and modelCallId for every recorded observation. Confirm equality with the outer call and all nested AttemptUsage IDs. Enforce a unique immutable mapping of modelCallId to originating session, run, agent and purpose. The ancestorRunIds list is root-first and excludes the originating run. Require zero through 32 unique IDs, no self-reference, no cross-session parent and the same prefix for each repeated run. A node without any direct requests can still be represented by a child's ancestry. Validate the entire supplied path under the host grant. Membership is fixed at send time. Reparenting or contradicting an adopted lineage is SCOPE_CONFLICT. Bind each attempt to one logical call and one provider scope. The selectedResult flag identifies at most one observed adopted result per call. A later adoption notification references the same attempt with a new observation ID. It never adds consumption.
+
+A real provider send owns a physical attempt ID. Allocate IDs before I/O and persist an intent. If downstream delivery cannot be observed, mark the intent UNCERTAIN until authoritative evidence is available. A missing attempt plus gapReason represents a logical blind spot. An unresolvedVector records unattributed provider evidence. Keep it outside physical sums. Do not add a guessed physical attempt or presume the missing quantity is one. The known unresolvedAttempts counter includes only identified physical attempts lacking terminal measurement. A separate gap downgrades coverage even when that counter is zero. For a gap whose cardinality cannot be reconstructed, v1 keeps coverage incomplete for that scope and exposes the reason to authorized diagnostics. Do not erase the gap through a correction to one attempt.
+
+### 2. Capacity before dispatch
+
+Use the same canonical digest profile as HNS-01 for local metadata, with body references replaced by content hashes. Require model/version, location, exact order of inputs and tool definitions, options, grant revision and all selected file versions. A preview and a dispatch snapshot have different IDs even when their content hashes coincide. Reject negative R or M. A known output limit requires R ≤ O. A shared limit requires the configured maximum output to fit R. Reject any mismatch between requestDigest and measuredDigest for hard admission. Unknown and NOT_APPLICABLE are distinct. A missing shared limit is permitted only when the provider is known to have independent limits and sharedWindowRequired=false.
+
+```text
+validate shapes, reservation and digest
+if no exact measured input: return UNKNOWN or fail hard admission
+cap := known I, otherwise absent
+if sharedWindowRequired or W is known:
+    shared := subtractExact(W,R) when W is known
+    cap := minimum of available cap and shared
+if no cap: return UNKNOWN or fail hard admission
+B := subtractExact(cap,M)
+if B < 0: fail INVALID_RESERVE
+if P > B: remaining := 0, overflow := subtractExact(P,B)
+else: remaining := subtractExact(B,P), overflow := 0
+```
+
+Missing required constraints yield only an UPPER_BOUND on remaining capacity. For such a bound the observed excess is a lower bound on overflow. Label that Count DERIVED with explicit source LOWER_BOUND. If P is only estimated, return UNKNOWN confidence with estimated components and no exact remaining or overflow. A hard request with missing official bounds, inexact input or unverified output restriction fails COUNT_INCOMPLETE. An exactly measured over-limit request returns the exact overflow from BudgetCalculator so ContextService can reduce optional groups. The dispatcher refuses CONTEXT_OVERFLOW if final recount still overflows. A zero or unavailable denominator produces no ratio. Compute a display ratio from the declared denominator, with BigDecimal scale 6 and HALF_EVEN rounding, never used for admission. Capacity uses no usage rollup or historical spend.
+
+### 3. Physical identity, stream evidence and normalization
+
+Use lowercase SHA-256 over the compact UTF-8 array `[partition,providerScope,attemptId,operation]` as the fact ID. Use raw identifier strings and the operation enum name. A gap gets a distinct tagged key `[partition,"gap",providerScope,modelCallId,observationId]`. Store source IDs as `o/<observationId>` and `c/<correctionId>`. Compute sourceDigest over the complete immutable source record excluding server-assigned sequence, fact revision and delivery cursor. Include original observedAt, logical and physical identifiers, ordered ancestry and payload. Never include a regenerated delivery time. Uppercase transport enum names are exact. The SDK and wire mappers are confined to harness-adk.
+
+| Source mode | Accepted order | Handling at interruption |
+|---|---|---|
+| SINGLE | One authoritative terminal or a corroborating observation against the same attempt. | Preserve failure/cancel status independently. Missing terminal usage remains pending. |
+| CUMULATIVE | Retain the latest authenticated sourceSeq for the preview. Equal seq and equal values are duplicates. A conflicting seq/value pair is quarantined. | Never add snapshots. Older previews cannot overwrite a confirmed value. An authoritative final must be explicitly correlated. |
+| DELTA | Require a source contract proving per-chunk deltas, unique positive sequence beginning at 1 and a terminal index. Deduplicate before addition. | Accumulate only contiguous fields. Buffer at most 256 out-of-order indices or 1 MiB. On a remaining gap or overflow, downgrade to PARTIAL and require a complete authorized snapshot. No exact claim on incomplete deltas. |
+| UNKNOWN | Keep the vector and provenance as an estimate. | No automatic promotion on stream close, partial flag, visible text or elapsed time. |
+
+For a field absent from a required delta, mark that field incomplete. Never fill from the prior preview or compute missing reasoning by difference. Validate nonnegative integral counts before summing. The public raw count states and presence constraints apply to every dimension. Preserve cachedInput as a subset, calculated uncachedInput as DERIVED only when valid, providerTotal independently, and observed discrepancies in stable code order. If a provider total disagrees with all four known components, preserve the provider total in the attempt and its raw proof, mark TOTAL_CONFLICT, do not promote the disputed amount into confirmed knownTotals. Put it in the provisional view with incomplete coverage. If only the cache breakdown is contradictory, mark CACHE_CONFLICT, invalidate the derived uncached value and keep an independently confirmed total visible with a diagnostic. Unrelated missing details do not turn an observed total into a zero. Neither case authorizes billing.
+
+### 4. Immutable ledger layout and transaction protocol
+
+The host provider implements UsageStore. The memory implementation is a test or explicit ephemeral profile. The storage codec uses the HNS-01 internal record conventions, except the explicit fact ID input arrays above. Protect raw references and stored event bodies with the host envelope. The materialized indexes are disposable. The committed entry stream is authoritative.
+
+| Relation | Constraints and index order |
+|---|---|
+| usage_head | Primary partition, schemaVersion, durable, committed, acknowledged. Invariant 0 ≤ acknowledged ≤ committed. |
+| usage_entry | Primary (partition,seq), unique (partition,sourceId). Columns sourceDigest, factId, revision, kind, protected source bytes, optional protected outbox event, schema and integrity proof. One of observation/correction. |
+| usage_fact | Primary (partition,factId,revision) for definitive revisions ≥1. Store effective vector, original scope, initial attempt instant, status, revision proof and effective seq. Index (partition,factId,effectiveSeq descending). |
+| usage_preview | Primary (partition,factId,source,sourceSeq). Bind digest and observed stream mode. Retain only replay-relevant active data in this projection. |
+| usage_member | Primary (partition,sessionId,ancestorOrSelf,originRun,modelCallId,factId), plus lookup by (partition,modelCallId,submittedAt,attemptId). One row for self and each validated ancestor. Join the distinct fact IDs before aggregation. |
+| usage_adoption | Unique (partition,modelCallId) with selected attemptId and adoptionSeq. Duplicate same attempt is idempotent. Another selection requires explicit reconciliation. |
+| usage_raw | Primary (partition,objectId), factId, capture kind, proof digest, expiresAt, access policy and key version. Index expiry for cleanup. Never store the full model response. |
+
+Serialize one writer per partition with the same local SQLite BEGIN IMMEDIATE or server partition-row lock as the RunStore reference profile. Never keep a transaction open during model execution, network audit, subscriber dispatch or host approval. Preflight validation and candidate projection happen outside the writer lock. Use durable schema version 1. Each transaction covers one source entry and all derived changes.
+
+```text
+read head, catch projections up through committed, prepare candidate
+lock partition, authenticate source and re-read head
+if sourceId already present:
+    same digest -> prior StoreCommit(duplicate=true), no increment
+    changed digest -> fail source conflict, retain separate security diagnostic
+if committed differs from expectedSeq: STORE_CONFLICT
+if incoming fact is a correction: require current revision = expectedRevision
+validate lineage, source ordering, selection, immutable identity and new revision
+allocate next seq via addExact, write exactly one entry plus projection changes
+if there is a visible change append durable event with the same seq and empty cursor
+advance committed and commit, then signal watchers
+```
+
+On STORE_CONFLICT re-read missing entries and recompute the candidate from the same source bytes, up to three additional attempts within the original deadline. Never resend a model request. Persistent contention completes exceptionally with STORE_CONFLICT. Equal source retries after lost ACK hit dedup before revision checks. A same-identity divergent observation is OBSERVATION_CONFLICT. A reused correction ID with different bytes or a stale revision is REVISION_CONFLICT. A new, semantically conflicting report from another layer appends an auditable quarantined observation with no extra confirmed amount. A contradictory adopted result downgrades coverage. When an asynchronous commit outcome is unknown, retry only the identical source ID and source bytes. The durable store is responsible for unique source and sequence constraints even if an in-memory projection is stale.
+
+A provisional entry has revision 0. The first authoritative terminal is revision 1, including a late terminal after an interrupted stream. A corroborating observation has no new authoritative revision. An accepted correction appends current+1 with independent proof and reason. Preserve the old effective vector and original attempt instant. Compute delta only for fields known in both versions. If either side is absent emit a coverage change and force a snapshot refresh of that field. Never use zero to form a delta from a missing operand. The signed delta carries no separate consumption. Event IDs derive from partition, fact ID, committed sequence and kind. The same event ID cannot be used by two acknowledged changes.
+
+### 5. Queries, replay and observer isolation
+
+At query start capture one upper watermark and the current caller grant. Reject future or unavailable watermarks. Use half-open [from,to) on CallTimings.submittedAt after pinning the watermark. Resolve each physical fact exactly once. Choose the highest revision whose effectiveSeq ≤ watermark. Filter by immutable originating run for includeChildren=false. For true, take the distinct union from the verified ancestry index. A session query takes each originating physical attempt once irrespective of branch history. For session scope includeChildren=false means only attempts on root runs. An unauthorized ancestor or descendant does not expose a count. Reject the whole exact query if the required membership cannot be proved. Order attempts by submittedAt then attemptId, 50 per page with exclusive cursor. A cursor binds partition, caller authorization revision, filter, chosen watermark and last ordering tuple.
+
+Compute scalar subtotals separately by token field. Use selected model version when known and requested model with its unresolved marker otherwise. Count known, missing and inapplicable per field. No values plus applicable missing evidence yields an absent subtotal. A genuinely empty qualified result is zero with zero participants. Detect overflow with checked long arithmetic and leave just the affected subtotal unavailable with ARITHMETIC_OVERFLOW. Continue unaffected fields. Known totals, provisional values, per-model and per-operation projections are alternative views of the same set. Never include COUNT, EMBED, CACHE or LIVE in the generation amount. A view with only opaque evidence is UNKNOWN. Proven sends plus a missing confirmation or unresolved gap are PARTIAL. No missing attempt, complete transport evidence and no unresolved discrepancy are required for COMPLETE. A complete known generation total may still have missing modality fields.
+
+Use a single serialized subscription drain per watcher. Allocate no more than 256 queued references. Watch reads authorized entries strictly after its cursor, filters eventless records and exposes a fresh caller-bound Cursor on every delivered UsageEvent. Persisted events carry an empty cursor. Restrict batch size to available demand and 200. Observers cannot advance the durable delivery acknowledgment. If the cursor expires, fail with CURSOR_EXPIRED and require a fresh usage query. Reject nonpositive demand once. A cancelled observer leaves the ledger and other subscribers untouched. A slow subscriber resumes from the durable stream without data loss. A grant change terminates affected subscriptions before the next delivery.
+
+### 6. Provider boundary measurement
+
+An independent Linux x64 JVM probe used the actual Central `com.google.genai:google-genai` binaries at 2.7.0 and 2.10.0, Java 25.0.5.1, Jackson core/databind/JDK8/JSR310 2.20.2 and annotations 2.20. The probe called `GenerateContentResponseUsageMetadata.fromJson`, inspected Optional getters, and called `toJson`. Both versions produced these outcomes without contacting Google. This probe establishes parser behavior only. It proves no transport, credentials, retry coverage, pricing, model or Native Image support.
+
+| Literal or input condition | Observed SDK view on both versions | Required adapter behavior |
+|---|---|---|
+| `{}` | Both total and provider tool count were absent. | Keep UNKNOWN. |
+| A from US-T01 | Total 1300, tool prompt present as 0. firstHopPromptTokenCount absent and initialPromptTokenCount returned 1200. | Use the original optional getter for first hop. Never manufacture another physical send. |
+| `{"totalTokenCount":0,"futureKind":77}` | Serialized snapshot retained zero and dropped futureKind. | SDK_SNAPSHOT cannot attest wire completeness. Retain a separately captured, validated usage subtree only when permitted. |
+| `{"totalTokenCount":55,"totalTokenCount":99}` | Last value 99 survived. | A strict wire reader rejects duplicates before normalization. Without wire access do not claim duplicate-detection coverage. |
+| `{"totalTokenCount":-1}` | Getter returned -1. | Quarantine invalid negative quantity and retain safe proof. |
+| `{"totalTokenCount":1.5}` | Getter returned 1. | A wire value must be a nonnegative integer, with no float coercion. SDK-only evidence cannot prove the original number format. |
+| `{"totalTokenCount":2147483648}` | GenAiIOException. | Explicit provider decoding gap. Never attribute zero or repeat generation to recover metadata. |
+
+Reference the [pinned Java serialization layer](https://github.com/googleapis/java-genai/blob/f498833df78e8ab91053eb809a4e9ef95dfdff8c/src/main/java/com/google/genai/JsonSerializable.java) and the [usage type](https://github.com/googleapis/java-genai/blob/f498833df78e8ab91053eb809a4e9ef95dfdff8c/src/main/java/com/google/genai/types/GenerateContentResponseUsageMetadata.java). Use a strict parser for a separately available raw subtree with a 64 KiB cap, depth 32, 2,048 fields and no duplicate object keys. Do not introduce an unsupported transport interceptor or duplicate the request for audit. If only the SDK snapshot exists, label it accurately, still validate all observable fields, retain source counts with provenance and refuse any assurance requiring inaccessible raw evidence.
+
+### 7. Crash boundaries and migration
+
+Recover opens only an eligible schema, validates head and entry continuity, replays authenticated entries in strictly increasing pages and rebuilds disposable projections. Abort on the first missing committed sequence, arithmetic corruption, source digest mismatch or unauthorized redirection. A worker may reissue a durable delivery only with the same event ID. Acknowledge a contiguous sequence only after every preceding event has reached its authorized durable projection, including explicit eventless entries. The first projector crash after delivery leaves the prior watermark and causes idempotent redelivery. The UsageStore acknowledgment is independent of UI or monitoring subscribers. Flush captures a head and confirms persistence through it. Close seals admission, drains pending source writes, retains undelivered outbox work and does not close the injected executor or host store.
+
+For the run projection, key confirmed changes by fact ID and revision. Use a separate source sequence key for provisional and coverage-only changes so revision zero cannot hide a new snapshot. Compare the projected source digest before recording the corresponding RunEvent. ACK only after RunStore commit. On restart replay those notifications without new model inference. Quarantine contradictory source data separately from unrestricted user history. A raw-object expiry hides the underlying object and returns GONE only to an otherwise authorized auditor. Use policy-driven erasure of encryption keys for expired private fields, retaining permitted aggregate proofs. A denied read exposes no object existence.
+
+For an upgrade freeze new writes, drain pending ACKs through a recorded cut, build the new tables and indexes beside the old generation and verify all source, revision, membership, subtotal and raw-proof inventories at the cut. Migrate earlier records lacking lineage only with authoritative origin evidence. Otherwise retain unknown coverage and disable exact descendant queries. Reissue cursors after switching. A failed comparison retains the old generation. After a new committed fact, rollback requires replay into a compatible generation and renewed equality checks. Never truncate authoritative facts. The [SQLite window function](https://www.sqlite.org/windowfunctions.html) latest-revision oracle over rows (A,1,1,1300), (B,2,1,1750), (B,3,2,1760) returned 1300, 3050 and 3060 at successive watermarks on SQLite 3.53.1. This tests selection order only.

@@ -410,8 +410,8 @@
     },
     {
       "artifact": "harness-api",
-      "revision": 1,
-      "sha256": "493854be09c6d7c000aae5a006ce0f4dd56aa01933d59c0666eed5424d274781",
+      "revision": 2,
+      "sha256": "cdc0f9c3e2ca60a38c4afffbe67bfd2b8e11d63ac9888c7a0b85084f7b996d6d",
       "topLevel": [
         "io.github.izuloom.korda.harness.ApprovalDecision",
         "io.github.izuloom.korda.harness.ApprovalId",
@@ -595,8 +595,8 @@
         "io.github.izuloom.korda.harness.usage.UsageTotals"
       ],
       "classCount": 213,
-      "publicMemberCount": 1675,
-      "abiSha256": "fae7d46dfcf3c3935ae1b9fe102d5cab4d219e1746ccfc8e70cda21f17afbb7f"
+      "publicMemberCount": 1678,
+      "abiSha256": "de3945ee8bf24986a7e6e280c3b428e180374f8b9b0acac68980b4867233aee0"
     },
     {
       "artifact": "harness-adk",

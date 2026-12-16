@@ -1,6 +1,6 @@
 # harness-api · public declarations
 
-HNS-01 revision 2, USG-01 revision 1. Declaration revision 1. This JDK-only publication owns every type below, including its usage subpackage. No Google, skill-reader, execution, MCP, database or Spring classes cross this boundary.
+HNS-01 revision 3, USG-01 revision 2. Declaration revision 2. This JDK-only publication owns every type below, including its usage subpackage. No Google, skill-reader, execution, MCP, database or Spring classes cross this boundary.
 
 This catalog fixes the Java surface. Every fenced declaration is a separate compilation unit. Placeholder method bodies are solely for signature compilation. No SDK, consumer or runtime behavior is delivered here. All public record constructors, accessors, enum constants and interface operations are included in the section’s acceptance mapping. Each handwritten declaration must document its purpose, validation, concurrency, failure and ownership at the declaration site.
 
@@ -1585,6 +1585,8 @@ public record UsageBreakdown(Map<String,UsageSummary> groups, long asOfSeq) {}
 
 ## Usage capture and audit
 
+For US-D03 and US-D05 the immutable ancestorRunIds list is ordered from root to direct parent and excludes the originating run. An empty list denotes a root. A selectedResult=true observation must identify an actual observed attempt and its adopted result. Accept at most one selected attempt per logical call. Selection is independent of count availability and never adds another amount. A persisted UsageEvent has an empty cursor. Each authorized watch delivery replaces that sentinel with the newly issued scope-bound exclusive resume cursor. Do not persist delivery credentials in the ledger.
+
 One scoped collector owns the write side. Source sequence orders cumulative snapshots or contiguous deltas. An opaque retry gap without a known physical attempt omits the attempt and includes a gap reason. Only authoritative confirmation contributes to known usage. Replayed observations and corrections match both ID and canonical digest. Conflict is quarantined. Corrections replace the current revision, preserving old watermarks. Use signed deltas only once per revision and field. Scope, event ID, sequence and grant checks precede every observation. Raw object access requires a distinct auditor grant.
 
 **Consumer checks** US-T01, US-T02, US-T03, US-T06, US-T07, US-T08, US-T10, UA-T02, UA-T05.
@@ -1611,10 +1613,12 @@ public enum IngestStatus { RECORDED, DUPLICATE, PROVISIONAL, QUARANTINED }
 package io.github.izuloom.korda.harness.usage;
 
 import io.github.izuloom.korda.harness.ModelCallId;
+import io.github.izuloom.korda.harness.RunId;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
-public record UsageObservation(String observationId, UsageScope scope, String providerScope, ModelCallId modelCallId, String agentId, Operation operation, Purpose purpose, Optional<AttemptUsage> attempt, String source, long sourceSeq, StreamMode mode, Instant observedAt, boolean authoritativeFinal, Optional<String> gapReason, Optional<TokenVector> unresolvedVector) {}
+public record UsageObservation(String observationId, UsageScope scope, List<RunId> ancestorRunIds, String providerScope, ModelCallId modelCallId, String agentId, Operation operation, Purpose purpose, Optional<AttemptUsage> attempt, String source, long sourceSeq, StreamMode mode, Instant observedAt, boolean authoritativeFinal, boolean selectedResult, Optional<String> gapReason, Optional<TokenVector> unresolvedVector) {}
 ```
 
 ```java
@@ -1628,10 +1632,11 @@ public record UsageCorrection(UsageFactId factId, String correctionId, long expe
 ```java
 package io.github.izuloom.korda.harness.usage;
 
+import io.github.izuloom.korda.harness.Cursor;
 import java.time.Instant;
 import java.util.Map;
 
-public record UsageEvent(UsageKind kind, String eventId, UsageScope scope, long seq, UsageFactId factId, long revision, Map<String,Long> delta, Coverage coverage, Instant occurredAt) {}
+public record UsageEvent(UsageKind kind, String eventId, UsageScope scope, long seq, Cursor cursor, UsageFactId factId, long revision, Map<String,Long> delta, Coverage coverage, Instant occurredAt) {}
 ```
 
 ```java
