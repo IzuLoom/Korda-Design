@@ -135,3 +135,29 @@ class EffectGraph(unittest.TestCase):
     def test_missing_model(self):
         with self.assertRaises(ValueError):
             lib.check_effects("")
+
+
+class ByteExamples(unittest.TestCase):
+    def setUp(self):
+        self.docs = {f.stem: f.read_text() for f in (ROOT / lib.AREA).glob("*.md")}
+
+    def test_byte_boundaries(self):
+        self.assertEqual(34, lib.check_wire_examples(self.docs))
+
+    def test_valid_json_with_changed_wire_meaning(self):
+        for name, old, changed in [
+            ("device", '"kind":"Snapshot"', '"kind":"snapshot"'),
+            ("mcp", '"notifications/initialized"', '"notifications/initialized "'),
+            ("execution-device", '"maxBytes":3', '"maxBytes":4'),
+            ("execution-device", "68b10f0954791f29", "68b10f0954791f28"),
+            ("release", '"releaseId":"rel1"', '"releaseId":"rel2"'),
+            ("mcp-bridges", '"local","echo","v1"', '"local","echo","v2"'),
+            ("sandbox", '"containment":"bubblewrap"', '"containment":"invalid"'),
+        ]:
+            with self.subTest(example=name, mutation=old):
+                self.assertIn(old, self.docs[name])
+                corrupt = dict(self.docs)
+                corrupt[name] = corrupt[name].replace(old, changed)
+                lib.strict_samples(corrupt[name], name)
+                with self.assertRaises(ValueError):
+                    lib.check_wire_examples(corrupt)

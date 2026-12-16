@@ -57,3 +57,9 @@ For review, `reviewAfter` names the contracts whose decisions have to be fixed b
 The December 16 research scope maps chapters 1–2 and 11 to engineering, 3–4 to execution, 5–6 to connectivity, 7–8 to agents, 9–10 to CI and release, 12.2 to optional data, and 21–22 to qualification. Product screens, commercial domain logic, operations of the private deployment and mobile UI remain outside this set. Host-only transport and mobile compatibility checks appear in the device contract. Existing libraries are used directly for storage, observability and data operations where no new stable Korda contract is needed.
 
 Source and binary inspection, arithmetic checks, narrowly scoped mechanism probes and earlier maintainer evidence have different meanings. No new library, JVM consumer, Native Image application, live model or release has been built or qualified by these documentation changes.
+
+## Reproduce the decision checks
+
+Run `python3 eng/ci/libraries.py` for the catalog, safety model and literal protocol checks. CI recalculates 34 byte-level assertions from the Device frames and dispatch keys, remote execution envelopes, MCP stdio lines (including LF), framed tool arguments, the standalone MXC mapper fixture and the release manifest with its one-byte mutation. Valid JSON can still fail byte length, framing, correlation or digest checks. Test each module's other vectors in its own work order. This checker neither runs an untrusted example nor executes a product.
+
+Read the final **Rehearsal decisions** section in each reviewed packet alongside the corresponding **Rehearsal cases** in Plan. Treat contract figures as exact inputs for the specified fixture only. A stricter policy, unsupported host or conflicting version must take the documented failure path.

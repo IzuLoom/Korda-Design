@@ -160,6 +160,88 @@ def check_signatures(root, data, nodes):
             require(packages.setdefault(package, key) == key, f"split package {package}")
 
 
+def check_wire_examples(docs):
+    """Rebuild byte assertions from the protocol examples, never from their file hashes."""
+    grammar = {
+        "device": [("Register", "Registered minimum", "Invoke", "Accepted", "Result"),
+                   ("Resume", "Snapshot", "TransferOffer", "TransferReady")],
+        "execution-device": [("Output request", "Output response", "Input before storage", "Cancel",
+                              "Attach", "Empty page", "Transfer state")],
+        "mcp": [("1", "2", "3", "4", "5", "6")],
+    }
+    checked = 0
+    for key, labels in grammar.items():
+        page = docs[key]
+        examples = re.findall(r"^```jsonl\n(.*?)^```$", page, re.M | re.S)
+        fields = re.findall(r"^\| ([^|]+) \| ([0-9]+) \| `?([0-9a-f]{64})`? \|$", page, re.M)
+        for names in labels:
+            candidates = [block.splitlines() for block in examples if len(block.splitlines()) == len(names)]
+            require(len(candidates) == 1, f"{key}: missing or ambiguous examples for {names}")
+            pairs = list(zip(names, candidates[0]))
+            if names[0] == "Register":
+                extra = [name for name, _, _ in fields if name.startswith("Registered extended")]
+                require(len(extra) == 1, "missing extended registration")
+                suffix = ',"ownerNode":"n1","ownerExpiresMs":"1800000030000"'
+                require(suffix in extra[0], "wrong extended registration fields")
+                pairs.append((extra[0], candidates[0][1][:-1] + suffix + "}"))
+            for label, line in pairs:
+                expected = [(int(size), value) for name, size, value in fields if name == label]
+                payload = (line + ("\n" if key == "mcp" else "")).encode("utf-8")
+                require(expected == [(len(payload), digest(payload))], f"{key}: wire bytes differ for {label}")
+                checked += 1
+
+
+    def framed(parts):
+        values = [v.encode("utf-8") if isinstance(v, str) else v for v in parts]
+        return b"".join(len(v).to_bytes(4, "big") + v for v in values)
+
+    def literal(name, start):
+        blocks = re.findall(r"^```json\n(.*?)^```$", docs[name], re.M | re.S)
+        hits = [b[:-1] for b in blocks if b.startswith(start)]
+        require(len(hits) == 1, f"{name}: expected a unique {start} example")
+        return hits[0]
+
+    def bound(name, value, size):
+        require(len(value) == size and digest(value) in docs[name],
+                f"{name}: missing fingerprint for {size} byte example")
+
+    import base64
+    invoke = literal("execution-device", '{"v":1,"kind":"Invoke"')
+    bound("execution-device", invoke.encode(), 462)
+    envelope = json.loads(invoke)
+    require(digest(framed(["execution/v1", "output", "k9", "e9"])) == envelope["idempotencyKey"],
+            "wrong operation key")
+    match = re.search(r'^\{.*"kind":"Invoke".*$', docs["device"], re.M)
+    require(match is not None, "missing Device invocation")
+    for name, size, message in [
+        ("execution-device", 128, envelope),
+        ("device", 69, json.loads(match[0]))
+    ]:
+        target = message["target"]
+        payload = message["payload"]
+        body = base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
+        require(base64.urlsafe_b64encode(body).decode().rstrip("=") == payload, "noncanonical payload")
+        if name == "execution-device":
+            require(body.decode() in docs[name].splitlines(), "missing verbatim execution body")
+        frame = framed(["s1", target["deviceId"], target["applicationId"], target["instanceId"],
+                        message["service"], message["methodId"], str(message["version"]), body])
+        bound(name, frame, size)
+    bound("device", framed(["tenant1", "s1", "k9"]), 23)
+    bound("sandbox", literal("sandbox", '{"version":"1.0.0"').encode(), 354)
+    manifest = literal("release", '{"releaseId":"rel1"')
+    require(digest(b"abc") in manifest, "release: wrong fixture JAR hash")
+    bound("release", manifest.encode(), 224)
+    bound("release", manifest.replace(digest(b"abc"), digest(b"abd")).encode(), 224)
+
+    parts = json.loads(literal("mcp-bridges", '["mcp-execution/1"'))
+    require(len(parts) == 13 and parts[-2] == "0", "bridge: wrong detached marker")
+    bound("mcp-bridges", framed(parts), 228)
+    bound("mcp-bridges", framed(parts[:-2] + ["1", parts[-1]]), 228)
+    reverse = dict(reversed(list(json.loads(parts[-1]).items())))
+    bound("mcp-bridges", framed(parts[:-1] + [json.dumps(reverse, separators=(",", ":"))]), 228)
+    return checked + 11
+
+
 def check_effects(text):
     """Exhaust the documented one-effect abstraction, including loss before and after launch."""
     import collections
@@ -248,6 +330,7 @@ def validate(root=ROOT):
     require(seen == set(units), "unbound contract")
     waves({k: v["public"] + v["acceptAlso"] for k, v in nodes.items()}, external)
     check_signatures(root, data, nodes)
+    check_wire_examples(docs)
     for name, doc in docs.items():
         require(doc.count("\n## Implementation decisions\n") == 1, f"{name}: missing decisions")
     require(check_effects(docs["qualification"]) == (54, 93), "review effect graph change")
