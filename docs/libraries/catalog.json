@@ -118,9 +118,9 @@
     },
     {
       "id": "documents",
-      "revision": 1,
+      "revision": 2,
       "reviewAfter": [],
-      "sha256": "cb67ab3a5122cabb2e8651e6a207cc73e04ea45414d5519c920fed6a5d900bd8"
+      "sha256": "7c88d433cfbe06106b3d5a257bfb601e14e62d1fc7039874a28769979698acc2"
     },
     {
       "id": "search",

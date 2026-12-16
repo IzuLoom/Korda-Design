@@ -1,6 +1,6 @@
 # DOC-01 · Bounded extraction and durable source positions
 
-Revision 1 · candidate · optional · public Java contracts and headless adapters. A plain Java import process and an independent search consumer need the same stable citation after re-indexing. That shared behavior is the reason to package this family. Activate a format adapter only for a named consumer that actually needs that format. A host needing a single vendor's native parsing API can use it directly. No rendering, editing, file picker, account, storage engine, network client, OCR, raw HTML export or model dependency belongs here.
+Revision 2 · candidate · optional · public Java contracts and headless adapters. A plain Java import process and an independent search consumer need the same stable citation after re-indexing. That shared behavior is the reason to package this family. Activate a format adapter only for a named consumer that actually needs that format. A host needing a single vendor's native parsing API can use it directly. No rendering, editing, file picker, account, storage engine, network client, OCR, raw HTML export or model dependency belongs here.
 
 ## documents-api
 
@@ -89,3 +89,123 @@ Source audit on 2026-12-16 used the above release commits and matching Maven Cen
 | tika-core | `ea3a7d4fdd8bacfb7a990f20070a244b8026265f5aef431e5e6d4f574ccfc7c9` |
 
 These digests identify inspected sources only. Lock actual binary POMs and artifacts separately. No parser, sandbox, JVM consumer or native executable has been qualified. All four public packages require independent JVM and Native Image acceptance. Supply narrow resource and reflection metadata under the owning artifact. Missing native parity blocks that target. Version selector, framing, output or normalization changes require schema/compatibility review and reindexing from retained originals. Old references remain tied to their original versions until explicitly reconciled. Acceptance includes scalar fixtures, collisions, grant loss, overlapping anchors, denial before input, worker resource exhaustion, network isolation and crash cleanup.
+
+## Implementation decisions
+
+This section fixes the v1 algorithms and failure precedence for the published declarations. The implementation builds four separate JARs. No new public surface or storage API is implied. Internal helpers below belong to their respective packages. Code blocks are algorithm specifications.
+
+### 1. Entry, input ownership and the one-result boundary
+
+All parsers and the detector follow one observable state machine per invocation. One owner controls `NEW → QUEUED → READING → VERIFIED → CLASSIFYING → EXTRACTING → VALIDATED → RELEASED`. Detect skips EXTRACTING. A rejection or failure before RELEASED disposes owned resources and completes exactly once with a stable error. A successful completion is the only value-bearing transition. A cancelled downstream observer must never trigger a second call.
+
+```text
+admit(request, input, control, operation):
+    reject nulls on caller thread
+    start = monotonicNanos()
+    timeout = request.limits.timeout.toNanos()
+    enqueue one runnable on the borrowed bounded executor
+    if rejected: finish failure UNAVAILABLE
+    in worker:
+        poll() before open
+        acquire input once
+        while bytesRead < cap:
+            poll()
+            read at most min(8192, cap - bytesRead) bytes
+            EOF -> break
+            no progress for a positive read -> IO
+            append only the bytes read and update SHA-256 once
+        if bytesRead == cap: poll(), one byte probe, any byte -> LIMIT
+        verify expected raw SHA-256 or DIGEST_MISMATCH
+        close input, stop on failure
+        poll(), classify privately, extract if requested
+        validate bounds, canonical profile, text digest and block order
+        release all remaining owned resources
+        poll(), release result to caller
+```
+
+`poll` invokes permits, then cancelled, then compares elapsed monotonic nanoseconds with the saved timeout using subtraction. Denial or throwing policy yields FORBIDDEN, cancellation or failure to determine cancellation yields CANCELLED, elapsed ≥ timeout yields DEADLINE. Perform the same poll per page and every 8192 output scalars. If multiple conditions are seen at different points, the first recorded cause wins. Null or failing stream, failed source open/read, or broken zero-progress read yields IO. A close failure after success yields CLEANUP. A close failure after a primary error increments a separate bounded counter and preserves the primary code. Do not suppress a payload-bearing exception onto the outward exception. Malformed construction is synchronous. A parse request for another installed format fails UNSUPPORTED before opening. Detect may classify a type other than the request hint. For a supported parser with conflicting magic use WRONG_FORMAT. Every new parse independently repeats input and grant verification after detection.
+
+### 2. Byte, scalar and block domains
+
+Input identity is SHA-256 over raw bytes before BOM or newline handling. Decode strict UTF-8 with [CharsetDecoder](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/nio/charset/CharsetDecoder.html), REPORT for malformed and unmappable data. Bytes are already bounded and verified. Feed successive windows with at most three unconsumed bytes carried forward, signal final input once, drain until underflow then flush. Preserve a pending high surrogate over char buffer boundaries. Reject an unmatched surrogate, NUL, illegal sequence, truncated multibyte sequence or UTF-8 encoded surrogate. A text/HTML detection encountering invalid encoding returns application/octet-stream. A parse of such bytes yields MALFORMED.
+
+Remove only the first leading U+FEFF in UTF-8 source text. Keep later U+FEFF. Normalize line endings **on emitted text**. For PDF this includes writer boundaries. On CR remember pendingCR. At the next scalar, emit one LF if pendingCR, suppress the incoming scalar only when it is LF, clear pendingCR, then process any remaining scalar. Flush pendingCR at block end. A new block never inherits it. Account for the scalar limit while emitting, before builder growth. Do not trim, case-fold or apply [Unicode normalization](https://www.unicode.org/reports/tr15/) to stored text. jsoup has its own text extraction rules before this step. An empty block is a position-preserving value.
+
+For each selected block build a temporary `int[n+1]` mapping scalar boundaries to UTF-16 offsets. Walk code points with [Character.charCount](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Character.html) after surrogate validation. The first entry is zero and the sentinel is the string length. Slice `substring(offset[start], offset[end])`. Prefix begins at `max(0,start−32)` and suffix ends at `min(n,end+32)`. UTF-8 bytes, UTF-16 units and PDF glyph indices never become authoritative positions. For `A😀中` followed by LF and B, the scalar boundaries are 0…5, UTF-16 boundaries are [0,1,3,4,5,6] and UTF-8 boundaries after normalization are [0,1,5,8,9,10]. A selection [1,3) yields the same two scalars across both runtimes. Build the map once per block in a split and release it before the next block. Public select can construct one on demand.
+
+### 3. Hash frames and persistence
+
+A frame is four bytes of unsigned big-endian length followed by that many UTF-8 bytes. Even integers, list counts and the schema number are framed canonical decimal strings. Reject leading zeroes except the single digit 0, signs, whitespace and replacement decoding. Accumulate byte totals in checked signed longs, compare to remaining input before narrowing. Feed the digest incrementally. Do not allocate a single concatenated string as a substitute for the frames.
+
+| Value | Ordered fields after record expansion |
+| --- | --- |
+| Version | domain, source ID, revision, rawHash, mediaType, parser, profileHash, textHash |
+| Snapshot persistence | schema 1, expanded version, block count, then for each page its number, index and text |
+| Locator persistence | schema 1, expanded version, page, block, start, end, quote, prefix, suffix |
+| Chunk persistence | schema 1, chunk ID, expanded locator **without another schema field** |
+| Chunk identity | chunk-v1, expanded version, page, block, start, end, quote. Context remains independently verified on resolution. |
+
+A positional v1 frame has exactly the expected fields and no extensions or trailing bytes. The rule allowing extra optional fields applies only to a separately versioned named host envelope. Use a maximum 17 MiB snapshot frame and 64 KiB locator or chunk frame. Check the declared count before allocating. Verify the normalized block hash and profile before accepting a snapshot. A stored hash authenticates no actor. Resolve a locator against authorized text before publishing it. For the DOC-01A block list the **entire** text-hash input is the following 42-byte hex vector.
+
+```text
+00000009626c6f636b732d76310000000131000000013100000001300000000a41f09f9880e4b8ad0a42
+```
+
+A host that persists snapshots uses a source-revision row unique on (domain, source, revision) with rawHash, a version row unique on (domain, source, revision, profileHash) with textHash, schema, immutable object reference and byte length, and a head row unique on (domain, source) with current revision, profile and CAS generation. Multiple views of identical raw bytes may have different parser profiles. Different raw hashes under one revision or different text hashes under one fixed profile and revision are CONFLICT. These are host obligations and an external fixture schema, with no database dependency in any parser.
+
+### 4. Citation repair and chunk splitting
+
+Use the [prefix-function string matcher](https://doi.org/10.1137/0206024) on scalar arrays. Build failure links once per saved quote. Never concatenate pages. Bound retained candidates to one literal position and one contextual position, saturating both counts at 2.
+
+```text
+failure[0] = 0
+for i from 1 to m−1:
+    j = failure[i−1]
+    while j > 0 and pattern[i] != pattern[j]: j = failure[j−1]
+    if pattern[i] == pattern[j]: j += 1
+    failure[i] = j
+for block in page order:
+    matched = 0
+    for each scalar x at i:
+        while matched > 0 and x != pattern[matched]: matched = failure[matched−1]
+        if x == pattern[matched]: matched += 1
+        if matched == m:
+            observe literal at [i+1−m, i+1)
+            test suffix of preceding text and prefix of following text against contexts
+            remember contextual position only for a two-sided match
+            matched = failure[m−1]
+```
+
+Do not allocate a locator for every match. Compare at most 64 context scalars for each completed match. Empty context matches without requiring a page boundary. At end, if there is exactly one literal, select it. Otherwise use exactly one contextual match, else AMBIGUOUS for multiplicity or MISSING for zero. Reconstruct the candidate via select to obtain **new** contexts. Changed-target positives always return CHANGED. For the identical version, check only the saved position and every locator field. A mismatch returns MISSING. Apply Access before inspection and again before returning any candidate or status, including the conflict path. Access rejection forbids disclosing whether a conflict exists.
+
+For splitting use checked long arithmetic. Set `step = size − overlap`. For a nonempty block of length n the number of chunks is `c = 1 + (max(0,n−size)+step−1) div step` and total quoted length is `n+(c−1)×overlap`. Empty blocks contribute zero. Preflight the sum over **all** blocks before construction. Emit exactly c ranges at `j×step` through `min(n,j×step+size)` for 0 ≤ j < c. Contexts and offsets stay scalar-based. Enforcing limits on the number of chunks alone misses excessive total quotation. A block of 4,194,304 scalars with size 4096 and overlap 2049 produces 2048 chunks and 8,388,607 quoted scalars. Overlap 2050 yields 2049 chunks and 8,392,704 quoted scalars, above the limit.
+
+### 5. Format adapters
+
+| Boundary | Fixed implementation and incompatible cases |
+| --- | --- |
+| TextParser | Match PDF magic only at raw byte zero. Detect HTML markers after optional UTF-8 BOM and leading ASCII whitespace. For a supported request, positive conflicting magic precedes decoding as plain text. Valid empty text is one empty block. |
+| HtmlParser | Require the opening marker defined above. Call [Jsoup.parse(String)](https://github.com/jhy/jsoup/blob/5e3c2843106967cba8ac1b12e6f821518fb2f5d2/src/main/java/org/jsoup/Jsoup.java). Traverse body in pre-order using (node, next child) stack frames. Body counts as node one at depth one. Count all element, text, comment and data nodes before removing anything. Remove the specified subtrees with one fixed selector, call body.text(), then apply scalar validation. No user selector or base URI. |
+| PdfParser | Call [Loader.loadPDF](https://github.com/apache/pdfbox/blob/9286e47d89d6877005c9d2d0f2fd38793a62519a/pdfbox/src/main/java/org/apache/pdfbox/Loader.java) once. Reject InvalidPasswordException and encrypted documents before emitting any pages. Unavailable required crypto classes yield UNAVAILABLE and no output. Detect unsupported configurations during release checks. Never enable decryption. One [PDFTextStripper](https://github.com/apache/pdfbox/blob/9286e47d89d6877005c9d2d0f2fd38793a62519a/pdfbox/src/main/java/org/apache/pdfbox/text/PDFTextStripper.java) per call. From startPage reset the current bounded segment and bind getCurrentPageNo(). In endPage drain pending characters, record that slot and close segment. A missing callback leaves its preallocated slot empty. Reject repeated or out-of-range callbacks. A writer abort for quota or cancellation retains that exact public failure through vendor IOException wrapping. |
+| TikaDetector | Resolve exactly one audited MIME table from the defining loader. Check length and hash before [MimeTypesFactory.create](https://github.com/apache/tika/blob/e6f0a38c9345d0650ec4f75f98ec4518f6c70931/tika-core/src/main/java/org/apache/tika/mime/MimeTypesFactory.java). Confine the table and ParseContext to the invocation. After verifying the whole input, use TikaInputStream.get(bytes), new Metadata and [MimeTypes.detect](https://github.com/apache/tika/blob/e6f0a38c9345d0650ec4f75f98ec4518f6c70931/tika-core/src/main/java/org/apache/tika/mime/MimeTypes.java). Apply the MIME allowlist only after classification. No service-loaded parser or resource-name hint. |
+
+### 6. Worker crash, publication and rollback
+
+The parent accepts at most one bounded response per attempt. Use a private host pipe or equivalent local transport. Prefix a response with one unsigned four-byte body length. Body fields are framed `doc-worker-v1`, attempt ID, expected raw hash, kind and payload. Kinds `DETECTED`, `PARSED` and `FAILED` carry respectively the MIME essence, a length-prefixed binary snapshot frame or a stable failure name. Cap the whole body at 18 MiB. No secondary references, arbitrary paths or stack traces. Reject unknown kinds, incomplete reads, duplicate frames and noncanonical lengths. The host already possesses the granted source and supplies only verified bytes and a scoped descriptor to the child. It must compare source, request hash, media type, profile and recomputed hashes, await successful child exit, prove cleanup and reauthorize before disclosing data. An authenticated parent can run direct trusted synthetic fixtures without the pipe. These fields are the interoperation fixture protocol, outside the artifact ABI.
+
+| Cut point | Durable visibility and deterministic recovery |
+| --- | --- |
+| Before final input byte, malformed response or child lost | No snapshot. Deadline termination yields DEADLINE, explicit cancellation CANCELLED, supervisor-observed quota breach LIMIT, other premature exit IO. Reap the process group and destroy only the attempt directory. |
+| After a complete frame, before child exit or grant recheck | Still no visible snapshot. Revocation yields FORBIDDEN. Missing cleanup proof yields CLEANUP and quarantines that worker. No new admission on the stale root. |
+| After private object sync, before database commit | Write the immutable object to a private temporary name, verify hash and length, sync and rename on the same volume, then sync its directory. Commit revision, version and CAS head in one host transaction. Unreferenced objects have no visibility. On restart remove only abandoned objects whose attempt has terminated and for which no durable reference exists. |
+| After commit, before acknowledgement | Look up the exact (domain, source, revision, profileHash) and stored hashes under fresh authority. A matching row permits returning the same result. A contradictory row yields CONFLICT. Never overwrite the original. |
+| Changed parser or frame schema | Keep the v1 reader and original bytes. Decode old versions with their recorded profile. Write new results beside them only under a newly reviewed profile or schema. Compare every expected block and switch the head by CAS. Rollback points to a still-authorized retained predecessor. Failed migration leaves old references readable and never edits saved locators. |
+
+### 7. Independent upstream and framing observations
+
+On 2026-12-16 the Linux x64 probe compiled an isolated, purely synthetic consumer using OpenJDK 27.0.1.1+4-22, `javac --release 25 -proc:none` and the pinned upstream binary JARs. The consumer used no Korda implementation. Runtime was headless with 256 MiB Java heap. The Central binary SHA-256 values observed were jsoup `fabbb4aaf7fb5340aed0613826ecd110427999d765d8e0367cedde2950d7097c`, PDFBox `97647cfbde61ebcfc06b4cf8c9b0ffcaaee073396eceb4a7f6836a9b9128903c` and tika-core `25b7c1b2c2207f17ec84d352ddb8df9b2f3ed552fbde62d4dc14bd9739e6ceb7`. Same-origin checksum comparison identifies the tested files. Release trust remains a separate verification.
+
+* HTML removal on DOC-H2 produced `A & B 中` and the independent framed block digest `8d2c7e4fcd012dc8f7f32a663938d4ffcf3b0999ff0ea6f6f0d0b7d529e1891a`.
+* Three generated PDF pages with embedded DejaVu Sans, a text origin of (72,720) and 12 point size produced UTF-8 hex `414c504841`, empty, `42455441` with no extra LF. Their framed block digest is `8e2a96506caee30d1fd27908d997cad3b8864de3e8c5875267b42fa3cb03e3cd`. Probe font SHA-256 `57f73e11f51999432bf7ab22ce55b6f945d5eca1bf824404cfa9ec2e3718c84e`.
+* Tika's MIME XML measured 399,103 bytes, SHA-256 `e40d6beb68d66805b620eeee304cc687788d087b8e0e18df11f1161f0bb07643`, getMinLength() 65,536. The synthetic PDF, UTF-8 HTML, hex `504b0304000000`, DOC-01A input and empty bytes yielded application/pdf, text/html, application/zip, text/plain and application/octet-stream before filtering. The adapter must collapse application/zip to application/octet-stream.
+* An independent Python integer check enumerated 37,026 combinations of n=0…65, size=1…33 and all legal overlaps. A direct loop clipping each range agreed with both chunk-count and quoted-length formulae in all cases. These are mechanism results. The future parser JARs, worker isolation and Native Image paths still need execution.
