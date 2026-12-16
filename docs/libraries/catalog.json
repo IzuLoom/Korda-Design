@@ -53,9 +53,9 @@
     },
     {
       "id": "device",
-      "revision": 1,
+      "revision": 2,
       "reviewAfter": [],
-      "sha256": "22a925680e14d4c3f227406fb304703c92687ba8aa82d17b2e53764df319ed9f"
+      "sha256": "d9f89d80ece2171ea609397f194903ede82eb3801ec48304a806df2ea256ec28"
     },
     {
       "id": "execution-device",
