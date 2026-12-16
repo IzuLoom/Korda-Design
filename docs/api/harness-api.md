@@ -969,6 +969,9 @@ package io.github.izuloom.korda.harness;
 import java.util.concurrent.CompletionStage;
 
 public interface ToolRegistry {
+    <I,O> void register(RegisteredTool<I,O> binding);
+    void freeze();
+    CompletionStage<RegisteredTool<?,?>> resolve(ToolKey key, CallContext caller);
     <I,O> void register(ToolDefinition<I,O> definition, ToolHandler<I,O> handler);
     CompletionStage<Page<ToolSummary>> list(Cursor cursor, CallContext caller);
 }
@@ -1032,6 +1035,43 @@ public interface Approvals {
     CompletionStage<DecisionReceipt> revoke(ApprovalId id, long expectedRevision, CallContext caller);
 }
 ```
+
+## Host resolution and effect preparation
+
+**Consumer checks** HA-T11, AD-S01…AD-S08, HE-T07. A handler cannot synthesize a grant. The composition root injects one trusted ToolRegistry. The host retains its mutable reference until startup. A user-facing `Harness.tools()` facade exposes scoped summaries only. Its registration, freeze and resolve operations reject with SecurityException. The trusted instance accepts registration synchronously before freeze. Its freeze is atomic and idempotent. Racing registration either enters the complete snapshot or fails with IllegalStateException. Before freeze resolve fails with IllegalStateException. After freeze, resolve performs live grant filtering and returns one typed binding, with the same absent result problem for an unknown and a forbidden key. Resolve before schema projection, after a decision and immediately before dispatch. A typed private generic method captures the pair of wildcards once. Decode through definition.input(), invoke only its paired handler, and validate against definition.output(). Mixing bindings is forbidden.
+
+```java
+package io.github.izuloom.korda.harness;
+
+import java.time.Instant;
+import java.util.Map;
+import java.util.Set;
+
+public record ToolProposal(String ref, String planDigest, String policyDigest, Set<String> inputs,
+                           Map<String,Long> ceilings, Instant expiresAt, String safeDiff) {}
+```
+
+```java
+package io.github.izuloom.korda.harness;
+
+import java.util.concurrent.CompletionStage;
+
+public interface ToolPreparation<I> {
+    CompletionStage<ToolProposal> prepare(ToolCall<I> call, ToolContext context);
+}
+```
+
+```java
+package io.github.izuloom.korda.harness;
+
+import java.util.Optional;
+
+public record RegisteredTool<I,O>(ToolDefinition<I,O> definition,
+                                  Optional<ToolPreparation<I>> preparation,
+                                  ToolHandler<I,O> handler) {}
+```
+
+`register(definition,handler)` is only the shorthand for an empty preparation on READ with NEVER approval. Every WRITE, EXECUTE or gated tool requires preparation. Never allow NEVER on WRITE or EXECUTE. The planner runs without effect privileges. It may read capability evidence and persist an immutable operation identity. It cannot launch, write a user file, or claim approval. Its scoped opaque ref is 1–128 ASCII identifier characters. Validate lowercase SHA-256 digests, at most 256 input hashes, at most 32 named nonnegative limits and a 1024-byte sanitized UTF-8 display summary. Require a future expiry no later than the request deadline. Validate the reference on reload against the full run, tool, subject, version, operation and target tuple. Persist the proposal, approval and original call identity together before notifying. A changed value requires a new decision. The dispatcher invokes the handler only after durable intent and grant consumption. Recovery never invokes the handler for an unresolved intent.
 
 ## Durable operations and checkpoints
 
