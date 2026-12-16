@@ -1,6 +1,6 @@
 # Agent tool bridges and Spring assembly
 
-HBT-01 · revision 2 · candidate. These three independent artifacts project existing public APIs into host-owned compositions. Each bridge works from the JDK-only harness API without loading the Google runtime, including in Native Image. The Boot assembly uses the Google runtime directly and carries the ai-jvm profile. None grants authority, manages devices, owns a public web route or introduces a new model provider.
+HBT-01 · revision 3 · candidate. These three independent artifacts project existing public APIs into host-owned compositions. Each bridge works from the JDK-only harness API without loading the Google runtime, including in Native Image. The Boot assembly uses the Google runtime directly and carries the ai-jvm profile. None grants authority, manages devices, owns a public web route or introduces a new model provider.
 
 | Orchestration | Tool placement | Required binding |
 |---|---|---|
@@ -92,3 +92,99 @@ Require one resolved identity, policy service and agent configuration. A missing
 ### Fixed invocation bridge
 
 Register the execution binding by calling `registry.register(binding.registration(definition))` on the trusted host registry before startup. Use the same durable PreparationStore instance on restart. The preflight stage returns a ToolProposal, the handler receives the protected prepared row only after approval and the reconciliation path is read-only. Exact public declarations, storage CAS and restart obligations are in the [execution tool catalog](../api/harness-execution.md).
+
+## Implementation decisions
+
+### 1. Freeze a remote tool directory safely
+
+For each peer maintain a private map of discovered bindings, owned by the binding context, scoped to peer object identity and the current directoryRevision. Never use equality on a caller-constructed record as proof of provenance. Hold a weak association with the peer lifecycle and remove entries on revision mismatch, closure, expiry or authority change. The human-readable origin is a label. The host binds the actual peer to a verified endpoint and principal.
+
+The framing function F accepts UTF-8 strings, each prefixed with its unsigned 32-bit big-endian byte length. Reject malformed UTF-8, unpaired surrogates, duplicates and oversized entries before computing any digest. Hash the original declared schema bytes, never a pretty-printed version. Use the exact following digest domains.
+
+| Value | Inputs and transformation |
+|---|---|
+| schemaDigest | Lowercase SHA-256 hex of F(inputSchemaJson, outputSchemaJson or empty string). An explicitly empty output declaration is malformed. |
+| localName | `mcp_` concatenated with the first 40 lowercase hex characters of SHA-256 of F(origin,name,version,schemaDigest). The digest is its ASCII hexadecimal spelling. |
+| scopeDigest | SHA-256 of HNS-01 canonical metadata array [namespace,subject,sortedScopes,grantRevision,origin,policyEpoch,directoryRevision]. The host still compares peer identity separately. |
+| mapping | Harness ToolKey namespace `mcp`, name localName, version equal to the exact remote version. Reverse mapping keeps the full remote ToolKey and schemaDigest. Reject a collision before recording any binding. |
+
+```text
+read live directory revision D, set cursor to empty
+do:
+    require current D, policy epoch, identity, deadline and next unique cursor
+    request one list page, await asynchronously and recheck D
+    bound raw totals, validate definitions, reject key/schema conflicts
+    retain exact allowlisted keys and their mapping in a private build buffer
+while a nonempty continuation exists
+require D and current grants again
+publish immutable sorted binding list once or suppress the entire result
+```
+
+Measure discovery limits before filtering, including entries a remote peer supplied without permission. Count up to 32 pages and 512 definitions. The 2 MiB budget counts F(origin,name,version,description,inputSchemaJson,outputSchemaJson-or-empty) plus one readOnlyHint byte per entry. Deduplicate identical definitions only after charging the budget. Different definitions for a single key reject the generation. Fail repeated cursors as BAD_CURSOR, excessive values as LIMIT, changed bindings as VERSION and expired deadlines as DEADLINE. No partial result upon failure. A successfully empty authorized list is distinct from discovery failure.
+
+### 2. MCP dispatch and result mapping
+
+The host creates a ToolDefinition with a trusted codec and explicit effect policy from its own registry. Never derive an approval decision from the remote readOnlyHint. Require READ plus an explicit host exemption for the no-preflight registration shorthand. For gated operations use RegisteredTool with a host-owned ToolPreparation that binds local key, full remote key, input/schema digests, immutable endpoint, revision, identity, scope and deadline. Use the HNS-01 proposal and grant transaction before invoking the handler. MCP planning cannot create a child, execute a tool or authorize itself.
+
+Call McpValidation.arguments on the strict encoded object. Validate both the typed argument digest and the schema. Compare scope and D, consult McpGrantGate with the exact toolCallId and deadline, then compare both again. Complete the check through the peer's guarded two-argument call. Use the original tool call ID value and effect key in ToolRequest. The caller cannot recreate a live binding by choosing identical strings. Denial or invalidation before a write produces REFUSED. After a write a lost reply or invalid effect receipt produces UNKNOWN, with a durable reconciliation record. Never regenerate a key after a timeout.
+
+One invocation has one result stage, one optional progress subscription and an atomic cancel-request flag. Acquire one progress item at a time, ignore decreasing or repeated sequence values and discard the optional remote message unless its contents pass the host allowlist. Send at most one cancel request, release the progress subscription on terminal delivery or local deadline and continue receipt reconciliation independently. Only the terminal outcome can establish a stop. Cancel of a progress subscriber is local. Ensure late terminal and timeout callbacks race through one terminal CAS. A late verified receipt can refresh the ledger without a second model result.
+
+McpValidation.result verifies the complete response before projection. A valid declared output object becomes ToolResult.value as serialized JSON. Otherwise return an absent structured value and a safe text projection. Preserve source and receipt IDs when present. Keep text blocks in order, separated by one LF, restricted to approved content. A resource_link is an inert reference with no automatic dereference. Truncate only at a Unicode scalar boundary. The cap is min(definition.resultBytes,16384) on the UTF-8 text projection. If an allowed original exceeds the cap, use a host-staged artifact reference only after upload, digest verification and authorization. Without a permitted staging path, omit the body, mark truncation and expose no reference. Never coerce truncated JSON into a successful typed object. A malformed post-dispatch response cannot prove execution did not occur.
+
+Use the authenticated host worker port for the normal process-isolated ADK composition. Its immutable command contains mapping digest, toolCallId, effectKey, operation scope, expiry, argument digest and content reference. The worker resolves data under a fresh local grant, reevaluates identity, records the same effect identity and returns a bounded result with the originating call ID. The worker never accepts direct credential or host file fields in the command. No direct dependency on harness-adk or an MCP server. Without an authenticated worker or a separately certified aligned classpath, disable this host combination. The independent plain-Java bridge still qualifies on its own profile.
+
+### 3. Execution plan and durable reservation
+
+Map exactly one approved template version to each EXECUTE/ONCE registration. The host creates the registry entry before Harness startup by the registration method. The template materializer receives the pre-reserved execution identity and workspace. Require deterministic command, files, policy and resource ceilings. Mandatory properties must be enforceable by the selected target. In particular refuse unverified confinement before planning any process. The input specifies a registered tool ID with a pinned digest, fixed working area, argument vector, closed stdin, explicit environment references and output bounds. No inferred shell, ambient environment or trusted-local fallback.
+
+Use the same canonical scope array as HNS-01 with namespace, subject, sorted effective scopes, grant revision, immutable ToolTarget and WorkspaceBinding. Do not include the transient trace or request ID. GrantMapper must preserve the original subject, apply a subset of scopes, carry the current request/trace IDs, use the original effect key and not increase the deadline. Validate the mapped value after the callback. If the deadline is already elapsed, map nothing and return REFUSED. PreparationKey binds the full ToolKey including version, originating run, toolCallId, workspace, argument digest, scope digest and effect key. Reserve distinct random 128-bit effect and execution identities once, under the authorities specified by the API catalog.
+
+Persist the reservation in a host table `tool_preparation`. Its primary key is (namespace,subject,runId,toolCallId). Require unique (namespace,executionId) and (namespace,subject,effectKey). Store immutable canonical key digest, protected full key, revision, executionId, nullable protected PreparedExecution and digest, createdAt, validUntil and tombstone. Index (namespace,subject,validUntil,revision) for expired inert rows. Persist protected bytes by the harness storage policy. Never serialize a Java handler or credential. The public PreparationStore is the only role allowed to mutate this table. Do not hold its transaction over network or callback work.
+
+| Starting state | Required operation and postcondition |
+|---|---|
+| Absent | reserve under writer transaction. Insert revision 1 with no plan, or reload the unique winner after a collision. An ID collision for another operation allocates a new execution ID before exposure. Never overwrite an existing identity. |
+| Reserved | Compare every immutable key field. Materialize the exact spec. Use ExecutionDigests.spec over the producer's framing and call plan. No effect is possible. Validate returned digests, target, evidence, policy, expiry and absence of denial. |
+| Competing plans | CAS revision 1→2 to store the first valid prepared plan. A different plan cannot replace the winner. A losing caller rereads the winning row and revalidates its immutable spec, policy and authority before continuing. Never accept a different policy because a concurrent request succeeded. |
+| Prepared | Durable row revision 2 is immutable. Project its full bound plan into a ToolProposal with numeric ceilings and input hashes. A fresh prepare for an equal live key reuses the same plan. Missing, expired or denied evidence fails closed. Expired obligations require an explicitly new operation after settlement, never a hidden replacement under the old key. |
+| Tombstone | A retired settled operation leaves identity and digest tombstones. Never reopen a previously issued operation ID. Pending rows survive cleanup until resolution. |
+
+### 4. Join the stores without duplicate execution
+
+The preparation store and run tool row can be separate databases. The ordering invariant is mandatory. Durable planning precedes approval. The run transaction stores the exact proposal and approval and records the approved intent and grant consumption before invocation. ApprovalPort verifies the already committed host decision against the original plan. This is a target-side proof exchange, never a second human decision. The execution provider independently validates and consumes its scoped launch authorization. A model-visible approval is insufficient for either step.
+
+```text
+host tool row RECEIVED -> reserve execution identity -> plan -> persist PREPARED
+persist immutable proposal and request -> collect trusted decision
+CAS under run lease: consume one use and commit INTENT with effect key
+find existing preparation, compare caller, tool, grant, plan and scope again
+obtain target proof for the same approved plan
+submit once, attach observer, record receipt before model-facing result
+```
+
+The dispatch admission lock is per (authority,runId,toolCallId), with a persistent state CAS across processes. Local mutexes are insufficient. Do not send if intent cannot be confirmed, the active owner has expired or any digest differs. On restart with an unresolved intent call inspect or reconcile by the existing execution ID. An absent target row during a partition is inconclusive. Never repair uncertainty by invoking prepare, approve or submit. A trusted authoritative determination that no launch occurred allows refusing the old operation. Only an explicit new request may start subsequent work.
+
+### 5. Receipt, cancellation and artifact boundaries
+
+Only a matching target, execution ID, workspace generation, spec digest and policy digest can advance the public projection. Require monotonic receipt revision. Identical equal-revision receipt is a duplicate. Equal revision with differing proof fails RECEIPT_CONFLICT. Ignore older deliveries after checking the identity. Validate outcome and cleanup separately. Map SUCCEEDED with CLEAN to SUCCESS. SUCCEEDED with CLEANUP_PENDING remains pending and exposes an outstanding ID. FAILED and TIMED_OUT map to TOOL_ERROR with safe status. A confirmed cancellation maps to CANCELLED. Missing proof yields UNKNOWN with RECONCILE_FIRST. The adapter never automatically retries an execution.
+
+Request stop at most once with a five-second grace capped by the remaining operation deadline. A deadline already expired records a pending cancellation and asks an independently authorized owner to reconcile. REGISTERED or RECEIVED is pending, STOPPED or ALREADY_FINISHED requires an actual terminal receipt and UNKNOWN remains unresolved. An observation disconnect releases event subscribers only. Keep the last acknowledged cursor and request an authorized attachment or inspect snapshot if the old cursor is stale. Never expose raw process output in a progress notification.
+
+The typed receipt is trusted host data. A ToolCodec for model-facing projection can serialize only safe outcome, cleanup, bounded counts and separately authorized artifact references. Remove native causes, filesystem locations, raw authorization references and unrestricted output. Translate an artifact by verifying execution identity, target, current permission, expiry, byte length, SHA-256 and media constraints. If content is remote, use the host's separately authorized transfer service and verify again after commit. An unselected file or unavailable transfer becomes an explicit omitted item. There is no direct dependency on device or storage providers. Tool resource usage remains separate from Google usage.
+
+### 6. Boot binding and lifecycle
+
+Follow the exact [Boot metadata and bean names](../api/harness-spring-boot-starter.md) and the [official auto-configuration](https://docs.spring.io/spring-boot/reference/features/developing-auto-configuration.html) and [external configuration](https://docs.spring.io/spring-boot/reference/features/external-config.html) contracts. The declarations define the public properties and lifecycle entry. Keep conditions at configuration level so a host-provided Harness disables every managed binding. A missing class in disabled mode must not resolve a signature referencing the adapter. Constructor-bind properties with parameter names, reject unknown fields and avoid logging conversion values. Treat credential-ref only as an opaque key accepted by the configured identity resolver, disallow userinfo, secret payloads, token literals and ambient endpoint selection.
+
+Assemble exactly one resolved dependency per required type. Use the primary candidate only when unambiguous. Validate all dependencies and store schema versions before building any owned instance. DURABLE must use a shared lease authority for SessionJournal and RunStore. Require UsageStore head schema 1 and durable=true for its authorized partition. The runtime factory must also validate each further partition before first admission. EPHEMERAL suppresses durable claims. Optional custom ToolRegistry and HostServices are borrowed. A missing registry permits no tools. Compare every explicitly listed tool with a frozen registration before readiness.
+
+Set effective limits to the minimum of configured property, caller request and evaluated host policy. Never increase an incomplete deadline. If maxParallelTools exceeds effective maxToolCalls reduce it to that cap. For a zero effective tool allowance reject any request selecting tools. An initial invalid property is a binding failure. A later stricter grant reduces capabilities for new work. Session, provider and identity references stay per context. Do not pool instances between application contexts.
+
+Managed lifecycle states are CREATED, STARTING, RUNNING, STOPPING, STOPPED and FAILED. A single shared start completion prevents duplicate acquisition. SmartLifecycle start waits for a bounded management completion outside SDK callbacks and registry locks. Use the shorter of 30 seconds and run-timeout. A failure or concurrent stop seals admission and unwinds acquired resources in reverse order. No late READY can reopen a stopped context. Stop joins one drain future, invokes every registered stop callback once after cleanup or recorded timeout and prevents inferred destroy-method double closing. Pending receipt references and incomplete usage must remain recoverable. Public health and metrics are opt-in host projections. No implicit HTTP endpoint, credential replay or startup prompt.
+
+### 7. Qualification evidence, migration and rollback
+
+A Linux x64 independent probe ran Spring Boot 4.2.0 Binder with Framework 7.1.0 on Java 25.0.5.1. The Boot core JAR SHA-256 was `8c74737b2d6cc9fd3f7c8d0f7677fdef8e7b18ba484de571f867720e09f30661`. A synthetic three-component record using DefaultValue for 300s and 4 bound to PT5M and 4. Explicit 1500ms and 7 bound to PT1.5S and 7. A NoUnboundElementsBindHandler rejected an extra key with BindException caused by UnboundConfigurationPropertiesException. An invalid duration failed with ConversionFailedException as cause. This checks the binder only, without Google or a product context. A separate SQLite 3.53.1 uniqueness/CAS fixture produced insert row counts 1 then 0, update counts 1 then 0 and final (run/call,e1,2,p1). This isolates the reservation transition. The separate deterministic byte vectors in Plan were computed with unsigned big-endian lengths and SHA-256, without a protocol client.
+
+When changing schema or adapter version, disable new registrations and stop new preparations, preserve active and ambiguous effects, snapshot grant/plan and receipt digests and migrate only after verifying all identity constraints. Never mutate stored operation keys. Discard directory snapshots on process replacement and require discovery with fresh peer revision. Reject prepared plans if their version or policy cannot be revalidated. A prior binary can be restored only if it reads every outstanding row and retains fencing. Otherwise maintain read-only recovery and reconcile with the validated forward version. A rollback is never authority to repeat a prior effect.

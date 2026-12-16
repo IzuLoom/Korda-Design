@@ -107,14 +107,14 @@
     },
     {
       "id": "harness-tools",
-      "revision": 2,
+      "revision": 3,
       "reviewAfter": [
         "harness",
         "execution",
         "mcp",
         "adk"
       ],
-      "sha256": "475f8d79bb628391037ff29e47031daa2454b784bca9a9ff1546fe5236947c9e"
+      "sha256": "1a4e8b44c9978a675d6299d151e0e7bbe4db39967d1b2de4d0e20883c8c438f3"
     },
     {
       "id": "documents",
