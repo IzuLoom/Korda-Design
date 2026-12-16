@@ -13,7 +13,7 @@ Both contracts use public top-level types, immutable record components, defensiv
 
 ## mcp-device
 
-Package `io.github.izuloom.korda.mcp.device`. Required public Korda dependencies `mcp-core` and `device-contracts`, each at a locked Central version. Internal streaming JSON codec `tools.jackson.core:jackson-core:3.1.9`, aligned with the MCP validator graph. Never depend on the JDK connector or Boot gateway. Both can supply `DeviceClient`.
+Package `io.github.izuloom.korda.mcp.device`. Required public Korda dependencies `mcp-core` and `device-contracts`, each at a locked Central version. Internal streaming JSON codec `tools.jackson.core:jackson-core:3.2.1`, aligned with the MCP validator graph. Never depend on the JDK connector or Boot gateway. Both can supply `DeviceClient`.
 
 ```java
 record DeviceRoute(String route, ToolDef definition, Endpoint target) {}
@@ -69,7 +69,7 @@ The request is 65 bytes, unpadded payload `eyJyb3V0ZSI6InIxIiwidmVyc2lvbiI6InYxI
 
 ## mcp-execution
 
-Package `io.github.izuloom.korda.mcp.execution`. Public dependencies are only the published `mcp-core`, `execution-api` and `workspace`. Internal JSON codec `tools.jackson.core:jackson-core:3.1.9`. Consume `ExecutionService` and `ApprovalPort` via constructor injection. The caller supplies the policy, immutable operation catalog, durable effect index and authorized execution provider. This artifact contains neither a launcher nor a remote client.
+Package `io.github.izuloom.korda.mcp.execution`. Public dependencies are only the published `mcp-core`, `execution-api` and `workspace`. Internal JSON codec `tools.jackson.core:jackson-core:3.2.1`. Consume `ExecutionService` and `ApprovalPort` via constructor injection. The caller supplies the policy, immutable operation catalog, durable effect index and authorized execution provider. This artifact contains neither a launcher nor a remote client.
 
 ```java
 record ExecutionRoute(ToolDef definition, WorkspaceRef workspace, String recipeId,
@@ -137,4 +137,4 @@ Use one text block containing the state and the structured object. Copy a verifi
 
 ## Composition and release
 
-Jackson Core 3.1.9 was checked against [Central](https://repo.maven.apache.org/maven2/tools/jackson/core/jackson-core/3.1.9/jackson-core-3.1.9.pom), observed POM SHA-256 `6bf0164c77460a30906a01eb8c6b096061f91f02f11e7a9146dec20281fe9964`. Use independent processes when a connector, Boot host, Google adapter or MXC runtime resolves a different JSON or SDK baseline. A host can implement `DeviceClient` or `ExecutionService` as a trusted authenticated proxy to its execution or routing service. Such a boundary must preserve endpoint, current authorization, framed digests, attempt and operation identity, deadline and cancellation semantics. No local dependency substitution, global override or serialization of Java objects across the boundary. Exercise each combination independently. Verify the standalone adapter with an external consumer implementing public ports, then verify real host composition before advertising that combination. Require identical behavior in real native binaries for both bridge modules including malformed data, async completion and cleanup. A JVM-only provider cannot satisfy these bridge gates.
+Jackson Core 3.2.1 was checked against [Central](https://repo.maven.apache.org/maven2/tools/jackson/core/jackson-core/3.2.1/jackson-core-3.2.1.pom), observed POM SHA-256 `f927d4f4d318643eb8fc201636d6abda994fc1225f55d9dac17b7273adf789aa`. Apply the exact MCP-01 selection including databind, YAML and Core 3.2.1 and annotations 2.22 from the published Korda core. Require identical effective trees under Maven and Gradle. Use independent processes when a connector, Boot host, Google adapter or MXC runtime resolves a different JSON or SDK baseline. A host can implement `DeviceClient` or `ExecutionService` as a trusted authenticated proxy to its execution or routing service. Such a boundary must preserve endpoint, current authorization, framed digests, attempt and operation identity, deadline and cancellation semantics. No local dependency substitution, global override or serialization of Java objects across the boundary. Exercise each combination independently. Verify the standalone adapter with an external consumer implementing public ports, then verify real host composition before advertising that combination. Require identical behavior in real native binaries for both bridge modules including malformed data, async completion and cleanup. A JVM-only provider cannot satisfy these bridge gates.

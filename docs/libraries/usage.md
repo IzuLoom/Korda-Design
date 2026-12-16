@@ -23,6 +23,29 @@ interface UsageSink {
 }
 ```
 
+### Trusted storage SPI
+
+The public `UsageStore` lives in `io.github.izuloom.korda.harness.usage`. The host implementing it supplies the same instance to the ledger and durable builder. Query-only consumers never receive the store. SPI records and interfaces are public, immutable and non-null. A field marked optional is absent only when explicitly allowed below.
+
+```java
+interface UsageStore {
+    S<StoreHead> head(String partition);
+    S<StoreCommit> append(String partition, long expectedSeq, StoreEntry entry);
+    S<List<StoreEntry>> read(String partition, long after, long through, int limit);
+    S<Long> acknowledge(String partition, long expectedAck, long through);
+    S<Void> flush(String partition, long through);
+}
+record StoreHead(int schemaVersion, boolean durable, long committed, long acknowledged) {}
+record StoreEntry(long seq, String sourceId, String sourceDigest, UsageFactId factId,
+                  long revision, Optional<UsageObservation> observation,
+                  Optional<UsageCorrection> correction, Optional<UsageEvent> event) {}
+record StoreCommit(boolean duplicate, long seq, UsageFactId factId, long revision) {}
+```
+
+One host-controlled opaque partition per tenant/application/provider scope. Validate nonempty partition, schemaVersion 1 and `durable=true` for durable startup. Empty watermarks are zero. A writer reads head, catches up its projection and validates the observation or correction before append. Exactly one of observation and correction is present. Source ID includes its kind. Source digest is SHA-256 over canonical source bytes excluding local sequence, assigned revision and publication metadata. Check uniqueness before sequence CAS. Identical retransmission returns the original StoreCommit with duplicate=true and no new event. A changed digest for the same key fails with OBSERVATION_CONFLICT or REVISION_CONFLICT. For new entries require expectedSeq equal committed and seq equal expectedSeq+1, with checked arithmetic. A stale head fails STORE_CONFLICT. Re-read, revalidate and retry the mutation only, never the model request. Revision zero denotes a provisional record. Validate final and correction revisions by the ledger rules. An optional event is absent only for a corroborating input without a public change.
+
+Atomically commit entry, source and fact indexes, current projection, head and pending outbox event. Resolve append only after durable commit. Read strictly in increasing sequence in (after,through] with 0 ≤ after ≤ through ≤ committed and limit 1–200. Missing retained required input fails STORE_GAP. Never skip a gap. A dispatcher reads after acknowledged, publishes pending events in order and advances acknowledged by CAS through the contiguous processed prefix, including entries with no event. Return the new watermark. Refuse stale or backward movement and acknowledgements beyond committed. Redelivery after interruption reuses event IDs. Flush waits until all local writes through the supplied committed watermark are durable, independent of subscriber demand. Timeout or I/O failure returns STORE_UNAVAILABLE and leaves durable outbox work pending. The host retains ownership of storage connections.
+
 ### Values and validation
 
 | Public value | Fields and invariants |
