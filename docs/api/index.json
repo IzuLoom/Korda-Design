@@ -694,10 +694,11 @@
     },
     {
       "artifact": "ci-executor",
-      "revision": 1,
-      "sha256": "52cb75b991d802c846293c5b9c571f17ebd55975a068911bfe551f3434f461bc",
+      "revision": 2,
+      "sha256": "9195f9fc48a8192d372c7ea8c8258f78581f380ec4fe95251342c03ef532b408",
       "topLevel": [
         "io.github.izuloom.korda.ci.CancelAck",
+        "io.github.izuloom.korda.ci.CancelIntent",
         "io.github.izuloom.korda.ci.CancelRequest",
         "io.github.izuloom.korda.ci.CiException",
         "io.github.izuloom.korda.ci.CiExecutor",
@@ -724,14 +725,14 @@
         "io.github.izuloom.korda.ci.Tool",
         "io.github.izuloom.korda.ci.Trust"
       ],
-      "classCount": 26,
-      "publicMemberCount": 202,
-      "abiSha256": "9ed0c22b3e80540d900f206fc10ff762fcaf5843de13164385da307cb4e88294"
+      "classCount": 27,
+      "publicMemberCount": 216,
+      "abiSha256": "a707586c3b90d1c73dcaf8940374cbf906ed0e7a409ccea635134967c1ab2ce5"
     },
     {
       "artifact": "ci-gitlab",
-      "revision": 1,
-      "sha256": "f9738a833bb6c524ec683c7d2a17d942cdb897b71cbed870dd0cbb830969fd55",
+      "revision": 2,
+      "sha256": "08578f4aa44468a1d35719ca6af7f447d237ae8dc5f3204d0d1f14c8aa260540",
       "topLevel": [
         "io.github.izuloom.korda.ci.gitlab.Assignment",
         "io.github.izuloom.korda.ci.gitlab.DriverHost",
@@ -740,7 +741,7 @@
       ],
       "classCount": 4,
       "publicMemberCount": 19,
-      "abiSha256": "36de889955e2ed7095a38dd5c5732b4417342cb4859cf1ec9e02be9220196751"
+      "abiSha256": "84dd8569e4030a8c3eaad065dabc9f2056af2c6c28317ba85872d0994d61b9ca"
     },
     {
       "artifact": "release-verification",

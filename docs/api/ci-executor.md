@@ -1,6 +1,6 @@
 # ci-executor · public Java declarations
 
-**CI-1.1–1.2 · revision 1 · Java 25.** This is the closed declaration set for the independent job executor. No transport, native provider or GitLab-specific type enters these signatures. Each method note specifies Javadoc and test coverage. Compile the declarations against public workspace, sandbox, execution-api and execution-sandbox only. Throwing bodies stand in for future implementations.
+**CI-1.1–1.2 · revision 2 · Java 25.** This is the closed declaration set for the independent job executor. No transport, native provider or GitLab-specific type enters these signatures. Each method note specifies Javadoc and test coverage. Compile the declarations against public workspace, sandbox, execution-api and execution-sandbox only. Throwing bodies stand in for future implementations.
 
 Every record exposes its public canonical constructor and named component accessors. Validate all fields in constructor order. Reject nulls anywhere with NullPointerException and invalid shapes synchronously with IllegalArgumentException. Recursively snapshot collections, preserve sequence order and expose immutable views. UTC instants have millisecond precision. Every digest is 64 lowercase SHA-256 hex digits. Identifier syntax and bounds are in CI-1.2. No ambient fallback, generated grant or silently rounded value. Record equals and hashCode use component values. toString must redact identity, environment, paths, grants and all opaque references. Stable enum names are the only persisted spelling. Document generated members on the owning type. Test constructor validation, accessors, equality and copy isolation for each record and values()/valueOf(String) for each enum under its listed fixture family.
 
@@ -158,7 +158,7 @@ public record StageSpec(
         List<Requirement> restrictions, Instant deadline) {}
 ```
 
-**StageReceipt · C05, C07–C09.** Persist the original sequence and try, CI stage digest, deterministic execution ID, observed result and actual normal exit code if any. A signal or failure before launch does not invent an exit code. receiptRef identifies the immutable execution receipt and underlying spec digest. Report stage cleanup separately.
+**StageReceipt · C05, C07–C09.** Persist the original stage ID, sequence and try, CI stage digest, deterministic execution ID, observed result and actual normal exit code if any. A signal or failure before launch does not invent an exit code. receiptRef identifies the immutable execution receipt and underlying spec digest. Report stage cleanup separately.
 
 ```java
 package io.github.izuloom.korda.ci;
@@ -166,7 +166,7 @@ package io.github.izuloom.korda.ci;
 import java.util.OptionalInt;
 
 public record StageReceipt(
-        int sequence, int tryNumber, String specDigest, String executionId,
+        String stageId, int sequence, int tryNumber, String specDigest, String executionId,
         Outcome outcome, OptionalInt exit, String receiptRef, CleanupState cleanup) {}
 ```
 
@@ -216,7 +216,17 @@ import java.util.List;
 public record CleanupReport(int examined, int cleared, List<JobKey> pending) {}
 ```
 
-**JobState · C04–C06, C11, C12.** Privileged recovery snapshot. A reservation begins without a lease or intent. Persist each finished step in contiguous sequence, at most one next intent, and terminal intent before cleanup. Outputs and receipt are absent until frozen or persisted. If a receipt is present it must match the snapshot key, fence, history and outputs.
+**CancelIntent · C17, C22.** Retain the first authorized request, its UTC acceptance time and latest observed acknowledgement. Only the acknowledgement can change. RECORDED can become UNKNOWN, STOPPED or ALREADY_FINISHED. UNKNOWN can later advance to either proved final state. Terminal acknowledgements cannot be reversed.
+
+```java
+package io.github.izuloom.korda.ci;
+
+import java.time.Instant;
+
+public record CancelIntent(CancelRequest request, Instant recordedAt, CancelAck ack) {}
+```
+
+**JobState · C04–C06, C11, C12.** Privileged recovery snapshot. A reservation begins without a lease or intent. Persist each finished step in contiguous sequence, at most one next intent, and terminal intent before cleanup. Persist boundExecutionDigest only with an active intent, before releasing it to planning. Persist cancellation through cleanup. Freeze rules and outputs together. A receipt requires both fields even for an empty manifest. If a receipt is present it must match the snapshot key, fence, history and outputs.
 
 ```java
 package io.github.izuloom.korda.ci;
@@ -226,7 +236,9 @@ import java.util.Optional;
 
 public record JobState(
         JobSpec spec, Optional<JobLease> lease, List<StageReceipt> done,
-        Optional<StageSpec> intent, Optional<CollectedOutputs> outputs,
+        Optional<StageSpec> intent, Optional<String> boundExecutionDigest,
+        Optional<CancelIntent> cancellation, Optional<OutputRules> frozenRules,
+        Optional<CollectedOutputs> outputs,
         Optional<FinishReason> finish, Optional<JobReceipt> receipt) {}
 ```
 
@@ -261,6 +273,7 @@ public final class CiException extends RuntimeException {
 package io.github.izuloom.korda.ci;
 
 import io.github.izuloom.korda.execution.ExecutionSpec;
+import java.time.Duration;
 import io.github.izuloom.korda.sandbox.CapabilityReport;
 import io.github.izuloom.korda.workspace.CallContext;
 import java.time.Instant;
@@ -270,10 +283,13 @@ import java.util.Optional;
 public interface JobHost {
     NodeReport inspect(NodeRequirements r, CapabilityReport c);
     boolean authorize(JobSpec s, CallContext c);
+    boolean authorizeStage(JobRecord current, StageSpec next, CallContext ctx);
+    boolean confirmCompletion(JobRecord current, CollectedOutputs outputs);
     Optional<JobRecord> load(JobKey key);
     boolean store(long expectedRevision, JobRecord next);
     List<JobRecord> overdue(Instant now, int limit);
-    ExecutionSpec bind(JobSpec s, JobLease l, StageSpec stage, String executionId);
+    ExecutionSpec bind(JobSpec s, JobLease l, StageSpec stage, String executionId,
+                       Duration queueTimeout, Duration runTimeout);
     CollectedOutputs snapshot(JobLease l, OutputRules rules);
     List<String> residuals(JobLease l);
     boolean revoke(JobLease l);
@@ -288,9 +304,11 @@ package io.github.izuloom.korda.ci;
 import io.github.izuloom.korda.workspace.CallContext;
 import java.time.Instant;
 import java.util.concurrent.CompletionStage;
+import java.util.Optional;
 
 public interface CiExecutor extends AutoCloseable {
     CompletionStage<NodeReport> probe(NodeRequirements requirements);
+    CompletionStage<Optional<JobRecord>> inspect(JobKey key, CallContext ctx);
     CompletionStage<JobLease> prepare(JobSpec spec, CallContext ctx);
     CompletionStage<StageReceipt> execute(JobLease job, StageSpec stage);
     CompletionStage<CollectedOutputs> collect(JobLease job, OutputRules rules);
@@ -330,14 +348,17 @@ public final class CiExecutors {
 | --- | --- | --- |
 | JobHost.inspect | Compare control proofs to actual target identity and tool fingerprints, report all gaps, never launch job code. | C01–C03 |
 | JobHost.authorize | Return true only for the exact currently authorized spec, subject, scopes and policy. False or an exception denies access before revealing state. | C02–C04 |
+| JobHost.authorizeStage | Check the exact next step or matching active intent against the trusted ordered profile, prior receipts and grants. A false result precludes a new launch. | C21, C22 |
+| JobHost.confirmCompletion | Verify mandatory successful stages and the required frozen outputs against the bound policy before accepting COMPLETE. Fail closed if the proof is missing. | C21, C23 |
 | JobHost.load | Return the latest linearizable snapshot or empty for verified absence. Never translate failed storage reads into absence. | C04–C06 |
 | JobHost.store | Compare expected revision, key and fence atomically. Revision 0 means create-only, next revision equals expected + 1. Commit receipt and outbox together. False means conflict, reread before action. | C04–C06 |
-| JobHost.overdue | Return up to limit (1–256) expired or unresolved entries ordered by expiry, project, job and attempt. Take one consistent snapshot per query. | C11, C12 |
-| JobHost.bind | Create exactly the CI-1.1 isolated ExecutionSpec, validating every binding and its digest. Never approve, spawn, or normalize a changed script. | C02, C07, C08 |
+| JobHost.overdue | Return up to limit (1–256) expired or unresolved entries ordered by expiry, project, job and attempt. Select only due entries. Atomically defer the selected page until now plus 15 seconds before returning it. Preserve the actual expiry and job revision. | C11, C12 |
+| JobHost.bind | Use both supplied budgets without recomputation to create the CI-1.1 isolated ExecutionSpec, validating every binding and its digest. Never approve, spawn, or normalize a changed script. | C02, C07, C08 |
 | JobHost.snapshot | Require verified quiescence and a pinned identity. Copy only authorized exports, close every read handle before releasing the pin, verify lengths and digest. | C01, C10 |
 | JobHost.residuals | Return an immutable list of unresolved ownership IDs. Missing proof must yield a nonempty marker or failure, never implicit success. | C09–C12 |
 | JobHost.revoke | Seal access exactly once. Return true only upon independently confirmed invalidation, false requires pending cleanup. | C09, C11 |
 | CiExecutor.probe | Probe actual target and compare required controls without acquiring a job lease. Gaps are data, operational failure is exceptional. | C01, C02 |
+| CiExecutor.inspect | Require the configured administrative principal and scopes. Return an immutable serialized observation of the last committed state. Empty only for authorized absence, ACCESS_DENIED for a rejected principal and STORE_UNAVAILABLE for a failed read. Never start, resume or clean a job. | C21, G19 |
 | CiExecutor.prepare | Authorize, reserve, acquire a workspace, persist READY and return its lease. Identical live replay returns the lease. Changed input conflicts. Compensate partial allocation. | C01–C06 |
 | CiExecutor.execute | Validate sequence and retry authorization, persist intent, bind, approve and submit, append and seal receipt. Duplicate requests observe prior intent or return stored results. Missing effect proof leads to reconciliation. | C05–C09 |
 | CiExecutor.collect | Between steps only, apply a non-widening output selection once under a mutation fence. Return the existing immutable manifest on identical replay. Changed input or bytes invalidate approval. | C01, C10 |
