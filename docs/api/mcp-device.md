@@ -78,7 +78,7 @@ public interface BridgeAuthority {
 
 ## Correlations
 
-MD04–MD05, MD07. append durably commits an audit transition in the identity domain and subject partition before success. Store references, never secrets. Distinguish gateway and receiver namespaces. The unique transition key includes requestRef, deviceRequestId and state. An identical replay succeeds without a second transition or dispatch. Reject a changed digest, key or receipt against an existing fact. Recheck the authoritative Device dispatch journal for effect consumption. Journal outage fails the stage with McpFailure UNAVAILABLE. States and retry boundaries are fixed below.
+MD04–MD05, MD07. append durably commits an audit transition in the identity domain and subject partition before success. Store references, never secrets. Distinguish gateway and receiver namespaces. The unique transition key includes requestRef, deviceRequestId and state. An identical replay succeeds without a second transition or dispatch. MD14 requires outputDigest on OBSERVED only. Supply lowercase SHA-256 of canonical DeviceOutput bytes, even for receiptless results. Else both outputDigest and receiptId are empty. Reject a changed request digest, output digest, key or receipt against an existing fact with McpFailure BAD_INPUT. Recheck the authoritative Device dispatch journal for effect consumption. Journal outage fails the stage with McpFailure UNAVAILABLE. States and retry boundaries are fixed below.
 
 ```java
 package io.github.izuloom.korda.mcp.device;
@@ -90,7 +90,8 @@ import java.util.concurrent.CompletionStage;
 public interface Correlations {
     public CompletionStage<Void> append(Identity identity, String requestRef, String toolCallId,
                                         String deviceRequestId, String idempotencyKey,
-                                        String digest, String state, Optional<String> receiptId);
+                                        String digest, String state, Optional<String> receiptId,
+                                        Optional<String> outputDigest);
 }
 ```
 

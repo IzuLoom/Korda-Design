@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "apiIndexSha256": "2fb1687c0b087d63d30b601bfbd308b3bad16888ac72e227302f8a3ea3e03c12",
+  "apiIndexSha256": "372e562b720b0dcb3f3298e9d165118fd4b6f172b4e1029d2f0566a751841155",
   "mode": "design-only",
   "group": "io.github.izuloom.korda",
   "existing": {
@@ -74,13 +74,13 @@
     },
     {
       "id": "mcp-bridges",
-      "revision": 3,
+      "revision": 4,
       "reviewAfter": [
         "mcp",
         "device",
         "execution"
       ],
-      "sha256": "3d3fc2538d0124ff554ded759509eacbc5fa06f8681bca7ae8b2b461251528ba"
+      "sha256": "a0e148b18507bb76dc4f8195809dd8ec906ffd3e96a1de2d2a0c86f621fad1ef"
     },
     {
       "id": "harness",

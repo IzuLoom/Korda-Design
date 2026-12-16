@@ -358,8 +358,8 @@
     },
     {
       "artifact": "mcp-device",
-      "revision": 1,
-      "sha256": "ec5b9140bfaa83ecd7af9827b71b53b07d437d2752a93dd3f7c2e8cce1492b1c",
+      "revision": 2,
+      "sha256": "fdbe9b3d0b0d286be0de499f3def63b92fc4fef2cea9ee653f0d18375e1561e4",
       "topLevel": [
         "io.github.izuloom.korda.mcp.device.BridgeAuthority",
         "io.github.izuloom.korda.mcp.device.Correlations",
@@ -371,12 +371,12 @@
       ],
       "classCount": 7,
       "publicMemberCount": 38,
-      "abiSha256": "33158625ee793ecae521e239284a6aa7a7adba15a07654e61949194a7c181ace"
+      "abiSha256": "060eb2c8f72b9d026dc880dd60dabff2c2e4c0178f47ec641e0e775698dda589"
     },
     {
       "artifact": "mcp-execution",
-      "revision": 1,
-      "sha256": "cdde6865dc4ac34ff8f46ea996edf1252138a9e336185cf88bf052f75fd89344",
+      "revision": 2,
+      "sha256": "1e1ead78e2e51e233b4fa337fd22aa7e0c124330aee01e559b686f0a299535eb",
       "topLevel": [
         "io.github.izuloom.korda.mcp.execution.Action",
         "io.github.izuloom.korda.mcp.execution.Binding",
@@ -388,8 +388,8 @@
         "io.github.izuloom.korda.mcp.execution.Stage"
       ],
       "classCount": 8,
-      "publicMemberCount": 52,
-      "abiSha256": "dcca5dc4df8702be8218dbe24cf41726a0750c8e93ee6165e3bf20ba4bf86a7c"
+      "publicMemberCount": 53,
+      "abiSha256": "5410c4ef2abc893dba66efcb87252864bd79b517f859b4e8520952458079ccc2"
     },
     {
       "artifact": "skills",

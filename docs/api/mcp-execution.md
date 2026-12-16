@@ -86,12 +86,13 @@ public interface ExecutionAuthority {
 
 ## EffectIndex
 
-ME04–ME07. A concurrent durable SPI. claim serializes new allocations by namespaced subject and operation ID. Generate a fresh execution ID only for the creator. Return an equal existing claim with created=false for an identical digest. Reject conflicting bytes before submit with McpFailure BAD_INPUT. find requires fresh scope before returning a binding. Missing or inaccessible entries fail with indistinguishable McpFailure AUTH. advance compares the complete expected binding and enforces the immutable fields, stage and next revision. True commits once. False means stale expectation and requires observation of the winner. Illegal transitions are rejected, never retried. Storage failure yields McpFailure UNAVAILABLE. Never silently treat an outage as a missing row.
+ME04–ME07. A concurrent durable SPI. claim serializes new allocations by namespaced subject and operation ID. Generate a fresh execution ID only for the creator. Return an equal existing claim with created=false for an identical digest. Reject conflicting bytes before submit with McpFailure BAD_INPUT. find requires fresh scope before returning a binding. Missing or inaccessible entries fail with indistinguishable McpFailure AUTH. advance compares the complete expected binding and enforces the immutable fields, stage and next revision. True commits once. False means stale expectation and requires observation of the winner. Illegal transitions are rejected, never retried. Storage failure yields McpFailure UNAVAILABLE. Never silently treat an outage as a missing row. ME13 requires recordRevision under a fresh DISCLOSE context for the same recorded binding. Verify the receipt against immutable host evidence. Commit a newer verified settlement without changing the binding. Return true for that commit or an identical current replay, false for stale binding or older revision. Conflicting evidence fails with McpFailure PROTOCOL. Missing authority fails with McpFailure AUTH and a storage failure with McpFailure UNAVAILABLE.
 
 ```java
 package io.github.izuloom.korda.mcp.execution;
 
 import io.github.izuloom.korda.execution.CallContext;
+import io.github.izuloom.korda.execution.ExecutionReceipt;
 import java.util.concurrent.CompletionStage;
 
 public interface EffectIndex {
@@ -100,6 +101,8 @@ public interface EffectIndex {
     public CompletionStage<Binding> find(CallContext context, String operationId);
     public CompletionStage<Boolean> advance(CallContext context, Binding expected,
                                             Binding replacement);
+    public CompletionStage<Boolean> recordRevision(CallContext context, Binding recorded,
+                                                   ExecutionReceipt receipt);
 }
 ```
 
