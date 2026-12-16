@@ -44,12 +44,12 @@
     },
     {
       "id": "ci",
-      "revision": 1,
+      "revision": 2,
       "reviewAfter": [
         "execution",
         "sandbox"
       ],
-      "sha256": "b7c61c01deeaaaed407596097790f61f471d708232813bc492e41badff59e625"
+      "sha256": "64bba501501ee65153a0db1596ba6ac3f38fad1045da54d4ffe328ba995f2a45"
     },
     {
       "id": "device",

@@ -1,6 +1,6 @@
 # Single-job execution on a host without Docker
 
-**CI-1 · revision 1 · candidate.** GitLab assigns work to its own Runner. A trusted host service owns a job lease, one fenced workspace and a succession of sandboxed steps. The driver has no registration, polling, webhook, repository scheduling, account or publication API. No GUI, Docker socket or container daemon is a prerequisite. The previously qualified MXC release is an input. Qualification here concerns new job boundaries, Runner integration and recovery.
+**CI-1 · revision 2 · candidate.** GitLab assigns work to its own Runner. A trusted host service owns a job lease, one fenced workspace and a succession of sandboxed steps. The driver has no registration, polling, webhook, repository scheduling, account or publication API. No GUI, Docker socket or container daemon is a prerequisite. The previously qualified MXC release is an input. Qualification here concerns new job boundaries, Runner integration and recovery.
 
 ## ci-executor
 
@@ -140,3 +140,162 @@ Allow omitted optional stages only when the approved job profile permits them. E
 **Exit mapping.** Validate manager-supplied BUILD_FAILURE_EXIT_CODE and SYSTEM_FAILURE_EXIT_CODE as distinct positive byte values. A clean successful operation exits 0. For a known script failure write just its signed decimal code to the verified manager-only BUILD_EXIT_CODE_FILE, replacing prior content safely without following links, then exit BUILD_FAILURE_EXIT_CODE. Caught signal or infrastructure failure without a normal code, refusal, invalid control file, unknown result or uncertain cleanup exits SYSTEM_FAILURE_EXIT_CODE. Missing or invalid mapping is an installation fault with nonzero fail-closed exit 2 for this pinned Runner, followed by node suspension. A failed build must not become retryable by deleting its history. No driver-internal retries of side effects.
 
 **Host acceptance.** Linux x64 verifies Bubblewrap mapping and delegated limits, macOS arm64 verifies Seatbelt and absence of keychain access, Windows x64 verifies ProcessContainer, shell distinction and file-lock recovery. Reuse the qualified binding. Require matching-host Native Image for both the supervisor composition and every driver verb, including TLS, codecs, FFM provider discovery, script grants, error mapping and clean shutdown. Compare against the JVM with identical fixture identities and policy. The new integration remains unverified until a real Runner completes on each advertised host.
+
+## Implementation decisions
+
+These decisions complete CI-1.1–1.5. The public declarations, input limits and signed receipts apply to both JVM and native consumers. The stock Runner remains the only GitLab client. CI records job-level facts above the Execution ledger. No table here assumes that a job step, OS process and GitLab attempt are the same object.
+
+### 1. Host assembly, availability and startup
+
+Use a dedicated host process independent from the short-lived Custom commands. The installation supplies trusted implementations of HostGuard, HostControls, LaunchRegistry, SandboxBindings, HostServices, ApprovalPort, JobHost and DriverHost. Wire the following owners in order in the external reference consumer. Start only through public Maven releases. Keep the OS authority and storage code outside untrusted project directories.
+
+1. Hold the exclusive administration lock on the private control base, then fence the predecessor using host boot identity and authority epoch. Validate host clock, writable persistent control volume, runtime tool lock and restricted identities. Read job, sandbox and execution recovery rows without granting new authority. If ownership is disputed, withhold the matching slots.
+2. Reconcile process groups using the original reservation identities, startup fingerprints and sandbox journal. Deny any new writer while a former process might survive. Stopping a lost group needs a trusted recovery identity independent from the job's expired credentials. Report missing proof as PENDING. Never terminate by PID alone.
+3. Open the workspace owner, call recover once, and wait. An old active lease is revoked. It cannot be restored into a new JVM. The quiescence guard must block destructive cleanup until process ownership is verified. Reconcile recorded outputs from the independent immutable artifact store. A live output available only inside a lost workspace stays unconfirmed. Do not recreate files to make a missing receipt look complete.
+4. Construct the workspace session and resolver, MxcSandboxes.open with the approved launch registry, the execution host ports, then CiExecutors.open. Its internal SandboxExecution.open creates the only execution runtime for this service. Reconcile job receipts and the pending delivery queue. Invoke reapExpired until every due entry is handled or explicitly withheld. Only then call GitLabSupervisor.open. Open sockets last. Startup failure unwinds only the components successfully created, in reverse order.
+5. An orderly service stop closes the supervisor, awaits CiExecutor.closeAsync and closes the borrowed provider, workspace and host-owned executors only after all dependents have stopped. The total cutoff is 60 seconds measured by the host. Reserve 10 seconds for the final durable pending facts. Persist early on an unresponsive backend. The host supervisor retains control of unresolved resources even if the last driver has exited.
+
+Run a bounded scheduler with one monotonic watchdog, one serialized mailbox per job and 32 queued ordinary commands per mailbox, capped at 1,024 across the host. Reserve a distinct shutdown/cancel/expiry flag per job. Stage completion and cleanup signals cannot be dropped by a full mailbox. Keep policy, digest, file and journal callbacks on the borrowed I/O pool outside actor locks. A caller receiving BUSY before reservation may retry using the same key with delays of 50, 100 and 200 ms clipped to the deadline. Do not retry an ambiguous operation. Never block an execution pipe reader while waiting for a supervisor or logging client.
+
+### 2. Durable job log, fencing and indexes
+
+The production core calls JobHost as an SPI. The reference host uses this exact local format to exercise durability without bundling a database driver. Store it outside all workspace grants on a host-only volume, separate from the Workspace slot files. Use the [FileChannel](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/nio/channels/FileChannel.html) owner lock and file force operations and the platform directory persistence mechanism required by Workspace. Directory names derive from SHA-256 of framed `ci/key/1` followed by the JobKey tuple. Use the ID bytes as lowercase hex in paths. Never interpolate a project name or ID directly.
+
+* `registry.log` begins with four ASCII bytes KCJ1, framed host identity and i64 installation epoch. `jobs/<keyHash>.log` starts with KCQ1, the same identity fields and raw 32-byte key hash. Frame fields are big-endian u32 remaining byte count, i64 sequence, previous complete-frame SHA-256 (32 zero bytes at sequence 1), u8 tag, payload, raw 32-byte SHA-256 of sequence through payload. Hash the complete frame including length and trailer for the next link. Cap a frame at 32 MiB. Keep sealed scripts and artifact contents outside the log by digest. Reject duplicate key registration and unsupported headers before writing.
+* First register a new key by forcing an empty job header, forcing its parent directory and appending registry tag 1 with raw key hash, i64 fence and i64 first revision 1. Force registry before any job effect. An interrupted registration can leave an unregistered empty file. Reuse only a verified header with no frame and no reservation, otherwise seal. A missing registered file, corrupted tail or conflicting witnessed generation requires quarantine. No tail truncation to recover an apparently good preceding state.
+* Job frame tag 16 is a complete state transition, tag 17 a complete terminal or revised cleanup snapshot with an outbox record, tag 18 a delivery acknowledgement, tag 19 a compacted snapshot. Payload begins with i64 current owner epoch, framed boot identity and framed request scope digest. Follow with JobRecord using CI-1.1 encoding. Then write u32 request-entry count and entries of framed operation, request ID hash, input hash, i64 expiry and result revision. Finally write u32 pending-delivery count and entries of i64 receipt revision, framed protected payload digest, i64 next-send time and i64 tries. Bound both counts to 4,096. Persist each referenced receipt payload before committing its log reference. Keep acknowledgements idempotent and separate from job revision. Sequence increases for every frame, job revision only on actual state change.
+* Rebuild four in-memory indexes from verified rows at startup. The primary key map selects the highest job revision by key hash. A workspace slot map contains the current positive fence and the active or pending owner. An expiry queue sorts by due time, projectScope, jobId and attempt. An outbox map indexes (keyHash, fence, receiptRevision) uniquely and orders unacknowledged entries by next-send time. Rebuild session and invocation correlations from the supervisor control log described below. No secondary index can authorize a missing primary row.
+* Under the per-job writer compare boot identity, owner epoch, key, fence, expected revision and the allowed phase edge. Revision zero means absence. Validate the full next state and a 1-step revision increase, append one complete frame, force it, update all indexes and only then report CAS success. False indicates a proven conflict, reload the authoritative row. A force or I/O failure after writing may be ambiguous. Stop dispatch and reconcile before returning the slot. A terminal frame commits the receipt and pending delivery together. Do not hold the writer across a host callback, external publish or child launch.
+
+A host stores a monotone external witness of the most recently durable frame hash and sequence under a separate trust identity before issuing the next effect. A missing or stale witness blocks positive recovery whenever log rollback cannot be excluded. Keep deduplication entries at least 24 hours, all unfinished and undelivered records indefinitely, and signed release evidence for the host's declared retention. Compact only when quiescent after 64 MiB. Preserve revision, owner epoch, request entries, current complete state and every pending receipt. Force and verify a fresh snapshot, record the replacement intent and both hashes in the protected witness, atomically replace, persist the directory and commit the new witness. At startup accept only the witnessed old or new hash during an unresolved replacement. Close all writers for schema migration. Copy the complete identity, watermarks, outbox and referenced payloads to a new base. Round-trip every decoded entry before changing the active pointer. Rollback only before a higher fence or later effect has committed, otherwise use forward recovery with the newest reader.
+
+### 3. Exact execution transaction and cut points
+
+The controller uses workspace.CallContext for its administrative session. For each stage construct a new execution.CallContext by value with attenuated scopes, a trace-linked request ID, absolute UTC bound and the deterministic execution ID as idempotency key. Enforce at most 128 approved environment entries, 1 MiB encoded execution specification, 128 KiB argv and every stricter Execution, Workspace and Sandbox rule. A script BlobRef points to separately sealed bytes and does not enlarge the specification budget. Compare the returned job key, target, interpreter digest, grant set, artifact selection, network and resource terms at each layer.
+
+```text
+load and authorize JobRecord
+if completed sequence exists, compare stage digest and return stored receipt
+if matching live intent exists, observe by the same execution ID
+if stale fence, wrong phase, changed digest or sequence gap, reject
+commit ACTIVE with one StageSpec via store(expectedRevision,next)
+bind immutable ExecutionSpec using the same workspace and execution ID
+compare ExecutionDigests.spec with plan result and original approval facts
+if denied, seal the denied intent and compensate before any later dispatch
+grant = approvals.approve(planId, narrowedContext)
+handle = isolated.submit(grant, narrowedContext)
+observe handle.completion and retain the original execution receipt key
+commit stage result and remove the intent in one CAS
+release only the stage sandbox and writer slot
+```
+
+CI cannot atomically commit another library's ledger. A persisted stage intent is the join key. For a pre-submit denial with proven absence of a process, append a non-success stage result with no exit and a protected denial reference, move to DRAINING and allow terminal housekeeping through the independent service. Never claim a normal process receipt for that path. An admission rejection before ACTIVE returns an exceptional stage without consuming an execution ID. A failure after a possible submit always enters reconciliation. No repeated submission from a recovered ACTIVE row.
+
+| Cut | Recovery action and observable result |
+| --- | --- |
+| RESERVED before workspace result | Re-read scoped acquire result while the original host is live. On restart inspect Workspace recovery disposition, revoke the abandoned attempt and never issue its generation again. |
+| ACTIVE before or during approval | Query execution journal and approval consumption inside the trusted recovery host. Proven absence plus unconsumed grant permits abort and cleanup, never silent reissue. |
+| Submit sent before handle | Call ExecutionService.inspect and reconcile by the deterministic ID. Attach as observer only on proven live ownership. If the effect cannot be classified, retain UNKNOWN and block successors. |
+| Execution terminal before CI commit | Validate receipt ID, revision, spec digest, generation, policy and protected evidence. Commit the original result once. A repeated callback with the same bytes observes it. Changed bytes quarantine the affected slot. |
+| Writer stopped before output snapshot | Require verified quiescence and the same live generation. Use a preexisting sealed snapshot if one exists. Missing required export after revocation is FAILED, never a successful empty output. |
+| Revoke, delete or deliver interrupted | Use the Workspace release disposition. Unexplained missing roots stay pending. Replay only already sealed outbox bytes. Acknowledgement loss cannot restart a command. |
+
+### 4. Deadlines, cancellation, export and retirement
+
+For a 600 s assignment, admission at elapsed 0 reserves the last 60 s for cleanup. At elapsed 500 s only 40 s of queue plus run time remain. Assign queue wait min(30 s, remaining divided by four rounded down to milliseconds), minimum 1 ms. Assign the remaining whole milliseconds to run. Reject a remainder below 2 ms. Limit by the earlier stage deadline. For this fixture queue=10 s and run=30 s. Recheck the wall deadline and monotonic deadline at submission and before every later effect. A shorter effective budget never extends a run. Issue the process stop immediately on a lost mandatory proof. A 15 s reaper interval is independent from running deadline enforcement.
+
+Persist the first cancellation identity, request digest, reason and time before sending a stop. If the execution has already finished naturally preserve that result and record ALREADY_FINISHED. Distinguish received cancellation from proved termination. Use the execution receipt for a racing terminal outcome. Avoid promising cancellation of an external effect from a lost network observer. If unconfirmed, retain the fence and report UNKNOWN. A successful step does not unlock a following step until the prior sandbox's final destroy and group proof are clean.
+
+Collect after the last authorized writer and before any network upload. Direct scripted outputs to the job's ARTIFACTS area via an explicit policy binding. For reports originally produced in WORKSPACE, require a declared, confined export step that copies the permitted regular files into ARTIFACTS under the same restrictions while the writer is still authorized. Do not silently broaden a WORKSPACE grant into EXPORT. Quiesce the writer, obtain RootPin, stream through read(file, EXPORT), hash in 64 KiB chunks, enforce aggregate size before copying each chunk and persist immutable bytes plus the manifest before recording outputs. Close channel, then pin. An original job-side file mutated later has no authority over the sealed result. Verify any Runner-transferred copy by re-reading it before promotion.
+
+Retire the job by closing admission, revoking all workload credentials, proving no child or descendant remains, preserving declared frozen outputs and allowed failure facts, then discarding only the recorded workspace generation. Unknown proof, residual handle or authority discrepancy means quarantine and PENDING. Preserve terminal outcome separately. Once verified, issue a signed higher-revision cleanup record. Acknowledging a stale revision cannot clear the newer one. For 257 expired jobs the first sweep returns at most 256, advances still-pending due times by 15 seconds and immediately schedules another page. No repeatedly pending first key may starve later jobs.
+
+### 5. Custom host profile and trusted mapping
+
+The following profile is an integration fixture for a dedicated host, not a credential-bearing production file. Runner registration and service provisioning remain with the host. The independently installed manager owns its own token and restricted temporary directory. Select distinct OS identities for manager, supervisor and job. If a backend cannot provide the required isolation and grants, do not enable that node.
+
+```toml
+[[runners]]
+  name = "korda-fixture"
+  executor = "custom"
+  shell = "bash"
+  builds_dir = "/fixture/manager/builds"
+  cache_dir = "/fixture/manager/cache"
+  [runners.custom]
+    config_exec = "/fixture/bin/driver"
+    config_args = ["--config", "/fixture/config/driver.json", "config"]
+    config_exec_timeout = 120
+    prepare_exec = "/fixture/bin/driver"
+    prepare_args = ["--config", "/fixture/config/driver.json", "prepare"]
+    prepare_exec_timeout = 120
+    run_exec = "/fixture/bin/driver"
+    run_args = ["--config", "/fixture/config/driver.json", "run"]
+    cleanup_exec = "/fixture/bin/driver"
+    cleanup_args = ["--config", "/fixture/config/driver.json", "cleanup"]
+    cleanup_exec_timeout = 90
+    graceful_kill_timeout = 10
+    force_kill_timeout = 10
+```
+
+Use the same protected driver config for the manager adapter and its associated supervisor. Each resolves its role-specific key by OS identity from keyStoreRef. The fixture values below are synthetic. A production policy requires the actual independently verified digest.
+
+```json
+{"version":1,"runnerId":"node1","instanceId":"lab1","runnerVersion":"19.7.0","managerTempRoot":"/fixture/manager/tmp","shell":"bash","loopbackPort":38471,"keyStoreRef":"fixture-keys","trustStoreRef":"fixture-trust","policyDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+```
+
+On Windows use absolute protected native paths, explicit pwsh or powershell, the corresponding locked parser and correct file encoding. Use Bash on the two Unix hosts. Require the configured manager TMPDIR or its Windows equivalent to create private per-job directories under managerTempRoot. For each invocation capture the manager response file's stable identity and the containing directory identity. Parse only the approved fields and feature policy from the actual Runner Job JSON. Project and job names, user variables, hooks and response file content never select a service endpoint, script outside its private directory or executable. Do not log hidden tokens when malformed input triggers a decoding error.
+
+The host-supplied authority maintains an independently provisioned assignment record binding instance, runner, project, pipeline, job, commit, protection, expected job profile, allowed variable exposure, trust class, generation, attempt and expiry. This record may come from a trusted host integration with the coordinator. The driver never polls for assignments or registers runners. Resolve compares all identity fields and the admitted feature set. Missing protection evidence, unsupported services, direct native steps, an unapproved helper or injected credentials outside the job's exposure policy cause denial before config succeeds.
+
+Supervisor config uses the same reservation returned by prepare. The first quiescent pin supplies exact path spellings to Runner for building its script. These spellings are diagnostics and configuration only. Close the pin immediately. At each launch reacquire a fresh pin, verify identity, generation and path mapping against the scripts already produced, then pass only the approved launch through SandboxBindings. A mismatched absolute path requires refusal. No string substitution inside script bytes. The child must never see the manager temporary tree.
+
+### 6. Driver frames and durable deduplication
+
+Use an SSLContext for TLS 1.3 and an SSLServerSocket on numeric 127.0.0.1 with required client authentication. Supply a preconfigured SSLContext with explicit KeyManager and TrustManager from the protected stores, validate certificate validity, exact approved subject alternative name, role and public-key fingerprint in both directions. Enforce the loopback address, pin identity and TLS version independently. Never inherit proxy, JVM default trust or job-provided certificate settings. Use a 5 s handshake timeout, 10 s header timeout and 30 s script-transfer limit, further capped by the operation's remaining budget. During a live operation send sanitized progress at least every 5 s and fail the observation after 15 s without a frame. Connection loss after a possible effect preserves the original intent and triggers reconciliation.
+
+Read the big-endian four-byte length into a signed int and reject values outside 1..65536 before allocation. Read exactly that many bytes, reject invalid UTF-8, duplicate keys, unknown controls, unsupported versions, more than 16 nesting levels and ambiguous numeric encodings. A run request has exactly the declared raw byte count following the header. Stage using a length-limited InputStream that detects truncation, then compare the resulting BlobRef to the protected SHA-256. The client ends its request direction after the last byte. Reject extra plaintext request data or a second header. A connection handles one operation only. No partial request may authorize execution.
+
+| Field | Exact meaning |
+| --- | --- |
+| v, op, requestId, runnerId, issuedAt | Integer 1, one of config/prepare/run/cleanup, 64 random lowercase hex digits, exact configured runner and UTC Instant string. Reject skew greater than 30 s. |
+| assignment | Assignment fields in catalog order, integral positive project/pipeline/job and full lowercase Git revision. Compare against trusted resolver data before returning a lease. |
+| responseIdentity | SHA-256 of framed `ci/manager/1`, framed manager directory identity, framed response file identity and framed raw response digest. Stable in all four invocations. |
+| session | Omitted for config. Otherwise the same 256-bit random lowercase hex session from job_env.KORDA_SESSION. A missing cleanup session invokes restricted reconciliation and cannot invent successful preparation. |
+| phase, size, sha256, invocationId | Mandatory only for run. Exact manager stage name, raw script byte length, raw SHA-256 and hash of framed `ci/invocation/1`, responseIdentity, stable script parent identity, file identity and phase. A change in contents under this ID conflicts. |
+| PROGRESS payload | `seq,category,count` with contiguous one-based sequence, category running or draining, count in bytes. Never include raw script, environment or arbitrary program output. Throttle to the budget and use a terminal SYSTEM failure if heartbeat guarantees become impossible. |
+| RESULT payload | Required status OK, BUILD or SYSTEM. Successful config includes config, other successes receiptRef. BUILD includes receiptRef and an actual nonzero integer exit. SYSTEM includes a stable code and optional receiptRef. No fields selected by a different result variant. |
+
+Keep a private supervisor log with header KCG1 and the same protected, forced frame mechanism as the CI journal. Its indexes are rebuilt from the following projections. The supervisor writes intents before asking the job service to act, then stores the corresponding receipt reference. Never depend on cross-log atomicity.
+
+* Session key (runnerId, responseIdentity), value sessionHash, protected session reference, full Assignment, JobKey, fence, policyHash, shell, phaseCursor, validUntil, state and next sequence. Persist a reference to the random session in the host's protected secret store so an identical config retry can return the same token while live. The job never gains authority from the token alone.
+* Request key (runnerId, requestId), value payloadHash, operation, sessionHash when applicable, issue time, expiry and result reference. Cache confirmed outcomes through the replay window. Changed input under the same transport key is REQUEST_CONFLICT. A fresh request ID for the same operation still resolves through the session and invocation indexes.
+* Invocation key (sessionHash, invocationId), value scriptDigest, stageId, sequence, tryNumber, executionId, state and protected terminal reference. States are RESERVED, DISPATCHED, OBSERVED, UNKNOWN. Persist sequence allocation and RESERVED in one frame. After a crash first inspect the CI ledger. A known terminal result gets the same RESULT without another child. An ambiguous DISPATCHED entry yields SYSTEM with UNKNOWN_RESULT and a recovery lookup only.
+* Acknowledgement key (JobKey, fence, revision) with receiptHash, destination, sentAt, ackHash. An offline sink delays only trusted acceptance. Retry the same pending bytes after 1, 2, 4, 8, 16 and then 30 seconds until acknowledged. A different ACK hash suspends this destination. Keep all unsettled entries even after session expiry. Prune settled sessions and transport deduplication entries only after both terminal cleanup and the 24-hour replay horizon.
+
+### 7. Runner version adapter and outcome precedence
+
+Route config to GitLabDriver.run → protected response parsing → supervisor DriverHost.resolve → CiExecutor.prepare. The prepare invocation observes the existing live reservation. For run validate argument count before indexing. The final two arguments are the absolute script file and exact phase. Check file ownership, absence of links or aliases, private invocation ancestry, current authorization and pre/post-read identity. Then call DriverHost.stage, DriverHost.command and CiExecutor.execute. The service owns the sequencer and never accepts an arbitrary counter from job variables.
+
+Recognize the exact source behavior in [Runner 19.7.0 custom.go](https://gitlab.com/gitlab-org/gitlab-runner/-/blob/9436a8e29771a01adc66d3c73ce1d4781aa3e036/executors/custom/custom.go) methods Prepare, dynamicConfig, prepareCommand, Run and Cleanup. Apply the matching [build.go](https://gitlab.com/gitlab-org/gitlab-runner/-/blob/9436a8e29771a01adc66d3c73ce1d4781aa3e036/common/build.go) transitions executePrepareScripts, executeUserScripts, executeArchiveCache, executeUploadArtifacts and removeFileBasedVariables.
+
+1. Ordinary `steps[].name=script` is transformed into step_script and then build_script by this version. Do not permit both names as alternative invocations of the same declared work. Reject unknown generated phases before any interpreter starts. A new Runner version must replay the source fixtures before activation.
+2. A known failed source retrieval may be followed by clear_worktree under its own authorized confined launch, then by get_sources with tryNumber incremented and a new sequence. clear_worktree is never an independent administrative delete. Retry bounds come from trusted policy, no more than three attempts here. Reject a manager-requested retry while prior effects are uncertain. Preserve every failed attempt in evidence. Restoration or download retries never advance the build on unknown state.
+3. After ordinary work, execute after_script and terminal stages only with fresh grants and confirmed preceding cleanup. Determine terminal branch from the manager's actual success/failure choice and the approved profile. A mandatory failed after_script may be ignored by the manager. In that case refuse any attempted promotion, allow only authorized failure diagnostics and record disagreement. Do not reinterpret a success upload request as proof of successful work.
+4. If an execution returns a real script failure, write the exact signed decimal value through the protected BUILD_EXIT_CODE_FILE before returning the validated BUILD_FAILURE_EXIT_CODE. Use no BOM, whitespace, trailing message or stale contents. The manager's [command.parseBuildFailure](https://gitlab.com/gitlab-org/gitlab-runner/-/blob/9436a8e29771a01adc66d3c73ce1d4781aa3e036/executors/custom/command/command.go) consumes that integer. A signal without normal exit, failed control-file write or ambiguous result uses SYSTEM_FAILURE_EXIT_CODE. Do not repurpose a manager exit code as a job result.
+5. For cleanup, call finish and obtain the authenticated outbox acknowledgement independently of Runner status. Release requires successful coordinator state, all required phase proofs, exact artifact bytes, accepted cleanup revision, valid signature and no unresolved attempt. No branch can promote solely from a CI display status. A failed or expired host proof suspends new assignments until the matching profile is requalified. Roll back to a previously approved driver, policy and Runner triplet only after drain and proof of compatible ledgers.
+
+### 8. Independent evidence from stock Runner and filesystem probes
+
+On 2026-12-16 the [official binary](https://gitlab-runner-downloads.s3.amazonaws.com/v19.7.0/binaries/gitlab-runner-linux-amd64) matched the [release checksum](https://gitlab-runner-downloads.s3.amazonaws.com/v19.7.0/release.sha256), SHA-256 `b6136a264e6576c6ac9df727d1922d39988e85e6163f39009d8bc529d64e8aa1`, version 19.7.0, revision 9436a8e2, linux/amd64. The actual manager ran five isolated one-job experiments against an ephemeral loopback HTTP coordinator and a separate observation-only driver process per callback. All identities and secrets were synthetic. The driver read generated scripts without executing them. No Runner registration, real GitLab installation, repository fetch, actual artifact transfer, Korda process, signing or publication was involved.
+
+| Controlled observation | Actual result |
+| --- | --- |
+| Successful callbacks | 12 driver invocations. config, prepare, prepare_script, get_sources, restore_cache, download_artifacts, build_script, after_script, archive_cache, upload_artifacts_on_success, cleanup_file_variables, cleanup. One consistent response fingerprint and the config session reached all 11 later invocations. |
+| build_script writes 23 and returns the manager build-failure code | The coordinator received failed, script_failure and exit_code 23. The manager process itself exited zero. Cache and upload switched to archive_cache_on_failure and upload_artifacts_on_failure. |
+| after_script alone returns the same failure | The coordinator reported success with the default policy. A separately required phase therefore needs its own assertion. |
+| cleanup alone returns the system-failure code | The manager logged the cleanup failure, then reported success. |
+| First get_sources returns system failure with two allowed source attempts | 14 invocations, with clear_worktree and another get_sources before restore_cache. Coordinator reported success. |
+
+The nine normal script invocations received absolute paths in separate directories under the same manager response directory. Eight of the nine scripts contained the synthetic environment sentinel in the script bytes, excluding prepare_script. Filtering the child process environment alone therefore fails the credential boundary. The manager supplied build and system exit codes 1 and 2 for this version, which the driver must still read per invocation.
+
+A separate Linux local-filesystem experiment held an exclusive record lock, observed contention in a second process and reacquired the lock after release. Disposable children wrote and forced 0, 124 or 125 bytes of a synthetic registry frame and then terminated abruptly. Only the full 125-byte vector passed independent length and hash verification. These observations establish process-level mechanisms on this filesystem. They do not establish crash resilience under power loss, platform parity, isolation or end-to-end production acceptance.
