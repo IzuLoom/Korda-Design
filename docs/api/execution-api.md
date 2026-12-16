@@ -1,6 +1,6 @@
 # execution-api public Java declarations
 
-Candidate API revision 2. Java 25, compiled with JDK 27. Each Java fence is one source unit for an isolated declaration check. Throwing bodies only make signatures compilable. They describe no runtime path. Implement only the public surface specified here and the corresponding behavior in the design contract.
+Candidate API revision 3. Java 25, compiled with JDK 27. Each Java fence is one source unit for an isolated declaration check. Throwing bodies only make signatures compilable. They describe no runtime path. Implement only the public surface specified here and the corresponding behavior in the design contract.
 
 Read the Execution contract's Canonical inputs and authorization, Coordinator and host SPI, Lifecycle and races, and Stream, measurement and file contracts together. No runner, MXC, AI or transport dependency. All fields, arguments and collection elements are required and non-null. Reject nulls with NullPointerException, invalid shape with IllegalArgumentException before I/O. Defensive-copy collections and byte arrays on entry, expose immutable collections and return fresh bytes. Binary equality and hash use contents. Optional absence is explicit. IDs match `[A-Za-z0-9_-]{1,128}` unless a dedicated grammar is given. Use lowercase 64-character SHA-256 hex for digests. UTC instants and durations have whole millisecond precision. Default duration bounds are 1–86400000 ms. No implicit default values.
 
@@ -653,7 +653,7 @@ public record HostServices(AdmissionPolicy policy, ExecutionJournal journal,
 ```
 ## AdmissionPolicy
 
-`evaluate` (XA-B) authorizes and durably stores the plan and inputs. `resolve` (XA-B/E) checks principal, live decision and immutable binding and loads the spec without consuming grant use. Existing authorized duplicate lookup is allowed after grant consumption. `require` (XA-B/F/H) authorizes an existing execution operation by its lower-camel Java method name before any disclosure or effect. Deny unknown operations. Each call runs on the supplied worker.
+`evaluate` (XA-B) authorizes and durably stores the plan and inputs. `resolve` (XA-B/E) checks principal, live decision and immutable binding and loads the spec without consuming grant use. Existing authorized duplicate lookup is allowed after grant consumption. `require` (XA-B/F/H) authorizes an existing execution operation by its lower-camel Java method name before any disclosure or effect. Deny unknown operations. `reauthorizeQueued` (XA-R) uses a current, fenced QUEUED row to resolve the original submission through the trusted host only. Revalidate the unmodified approval, owner epoch, grant, scope and remaining deadline. Return newly verified equal-or-narrower authority with no replay-key change. Reject a missing principal, stale policy, unavailable proof or any post-intent row. Each call runs on the supplied worker.
 
 ```java
 package io.github.izuloom.korda.execution;
@@ -661,6 +661,7 @@ package io.github.izuloom.korda.execution;
 public interface AdmissionPolicy {
     public PlanDecision evaluate(ExecutionSpec spec, CallContext ctx);
     public ExecutionSpec resolve(ApprovedPlan plan, CallContext ctx);
+    public CallContext reauthorizeQueued(RuntimeRow claimed);
     public void require(ExecutionId id, String operation, CallContext ctx);
 }
 ```
@@ -815,7 +816,7 @@ public record EventPage(long resolved, List<ExecutionEvent> events, Cursor next,
 
 ## ExecutionJournal
 
-`reserve` (XA-B/C) atomically enforces both uniqueness constraints, capacity and grant consumption. `load` and `row` (XA-E) return the committed snapshot and privileged row. `claim` (XA-E) renews or acquires by revision, owner and store time. Stale CAS yields empty. `commit` (XA-C/D/E/F) applies one new revision plus contiguous event rows, including terminal outbox, atomically and returns false on CAS loss. Recheck fences after any false CAS and never treat store failure as empty.
+`reserve` (XA-B/C) atomically enforces both uniqueness constraints, capacity and grant consumption. `load` and `row` (XA-E) return the committed snapshot and privileged row. `initialReceipt` (XA-S) reads immutable revision 1 under current receipt authority, even when the latest snapshot has advanced or the outbox was acknowledged. Empty means a known execution with no terminal commit yet. Retired bodies use NOT_FOUND. A missing committed row is INTEGRITY_FAILURE. `claim` (XA-E) renews or acquires by revision, owner and store time. Stale CAS yields empty. `commit` (XA-C/D/E/F) applies one new revision plus contiguous event rows, including terminal outbox, atomically and returns false on CAS loss. Recheck fences after any false CAS and never treat store failure as empty.
 
 `pending` and `outbox` (XA-E/F/M) begin with Optional.empty(), capture a finite committed ordinal ceiling and continue strictly beyond the previous key. The first selects nonterminal or unconfirmed-cleanup snapshots by reservation ordinal. The second selects due unacknowledged stream heads by receipt insertion ordinal. Continue even past locked jobs and failed deliveries. `defer` (XA-F/M) compares the exact unacknowledged receipt revision and prior nonnegative failure count, increments it and records store time plus the supplied 1000…60000 whole milliseconds atomically. Return false for a stale count or already acknowledged row. `ack` (XA-F/M) idempotently records authenticated committed delivery of the exact revision, including a delayed valid acknowledgement of a deferred attempt. An unknown identity is an error.
 
@@ -832,6 +833,7 @@ import java.util.Optional;
 public interface ExecutionJournal {
     public Reservation reserve(ExecutionSpec spec, ApprovedPlan plan, CallContext ctx);
     public ExecutionSnapshot load(ExecutionId id);
+    public Optional<ExecutionReceipt> initialReceipt(ExecutionId id, CallContext ctx);
     public boolean commit(long expectedRevision, RuntimeRow next, List<ExecutionEvent> events);
     public JournalPage<ExecutionSnapshot> pending(Optional<String> continuation, int limit);
     public EventPage events(ExecutionId id, Cursor floor, Cursor after, int limit, CallContext ctx);
@@ -846,21 +848,21 @@ public interface ExecutionJournal {
 
 ## EvidenceStore
 
-`append` (XA-G) synchronously copies the next bytes, hashes the full stream and retains at most the execution's per-channel cap. Obtain cap from the immutable reserved spec. `read` (XA-G) enforces raw-read permission and OutputReader bounds. `freeze` (XA-G) seals one channel exactly once after draining. The coordinator sets eof=false and truncated=true on a failed drain even when retained equals observed. Preserve both hashes.
+`append` (XA-G) synchronously copies the next bytes, hashes the full stream and retains at most the execution's per-channel cap. Obtain cap from the immutable reserved spec. `read` (XA-G) enforces raw-read permission and OutputReader bounds. `freeze` (XA-G) seals one channel exactly once after draining. Compare writerEpoch and the authenticated owner to the live store fence on append and freeze, including after a file write but before its index commit. A stale owner gets ACCESS_DENIED. A failed drain supplies eof=false and atomically seals truncated=true even when retained equals observed. Freeze repeats return the identical stored record, never upgrade a failed EOF to success. Preserve both hashes. See XA-T.
 
 ```java
 package io.github.izuloom.korda.execution;
 
 public interface EvidenceStore {
-    public void append(ExecutionId id, Channel channel, long offset, byte[] bytes);
+    public void append(ExecutionId id, long writerEpoch, Channel channel, long offset, byte[] bytes);
     public OutputChunk read(ExecutionId id, Channel channel, long offset, int maxBytes, CallContext ctx);
-    public ChannelEnd freeze(ExecutionId id, Channel channel);
+    public ChannelEnd freeze(ExecutionId id, long writerEpoch, Channel channel, boolean eof);
 }
 ```
 
 ## ResourceObserver
 
-`sample` and `summary` (XA-I) return bounded observations for the verified process or job scope. Sample at one-second intervals and termination. Compute aggregate deltas with resets and missing intervals using the stated resource rules. Return immutable summaries in scope then source order.
+`sample` and `summary` (XA-I) return bounded observations for the verified process or job scope. Sample at one-second intervals and termination. Before storing a sample, atomically match the live owner and epoch, execution and process binding. Require successive ordinals starting at one per execution and epoch. An existing ordinal for the same view returns its stored sample without polling again. Never merge records selected by PID alone. Compute aggregate deltas with resets and missing intervals using the stated resource rules (XA-U). Return immutable summaries in scope then source order.
 
 ```java
 package io.github.izuloom.korda.execution;
@@ -868,7 +870,7 @@ package io.github.izuloom.korda.execution;
 import java.util.List;
 
 public interface ResourceObserver {
-    public ResourceSample sample(ProcessView view);
+    public ResourceSample sample(ExecutionId id, long writerEpoch, long sampleOrd, ProcessView view);
     public List<ResourceSample> summary(ExecutionId id);
 }
 ```

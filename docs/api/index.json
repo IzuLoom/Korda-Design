@@ -81,8 +81,8 @@
     },
     {
       "artifact": "execution-api",
-      "revision": 2,
-      "sha256": "508b2d51f7d7197393e7311e5a9db2e18ec7d8de5c197a0c34a9db0e9d1c4f04",
+      "revision": 3,
+      "sha256": "3ca7b7b3c0d58c1c868af868d53495f3535db4e5e8fce0b6915aabf42f5faff3",
       "topLevel": [
         "io.github.izuloom.korda.execution.AdmissionPolicy",
         "io.github.izuloom.korda.execution.ApprovalPort",
@@ -158,21 +158,21 @@
         "io.github.izuloom.korda.execution.WriteAck"
       ],
       "classCount": 72,
-      "publicMemberCount": 506,
-      "abiSha256": "1965fa831f9404d06fdf722659b95054f3b686735aaab8313dfb1241c5ed4215"
+      "publicMemberCount": 508,
+      "abiSha256": "9ff3960b1f17c113a49da7ca6a6a1afda94b539956945d1b9736f026ac947a1c"
     },
     {
       "artifact": "execution-local",
-      "revision": 1,
-      "sha256": "a813a229d996740fd522337c417f50aca1ab66b61352874289569eba9c883c6d",
+      "revision": 2,
+      "sha256": "8b521ebaeb61563ad99fab9ecd7186280fac316b720d6127fdaaad2298c0ab6f",
       "topLevel": [
         "io.github.izuloom.korda.execution.local.LocalBinding",
         "io.github.izuloom.korda.execution.local.LocalExecution",
         "io.github.izuloom.korda.execution.local.TrustedCommands"
       ],
       "classCount": 3,
-      "publicMemberCount": 12,
-      "abiSha256": "eba53f3e84c3b98e4e10360e0733123ef023f6571b23312fb1a50f24c903379c"
+      "publicMemberCount": 14,
+      "abiSha256": "b8f680e05b2c27fd83ea45e2ff23efb6576d6ce7a550a5f6e286fcac5f661c40"
     },
     {
       "artifact": "execution-sandbox",

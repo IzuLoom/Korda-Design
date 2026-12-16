@@ -1,6 +1,6 @@
 # execution-local public Java declarations
 
-Candidate API revision 1. Java 25, compiled with JDK 27. Each Java fence is one source unit for an isolated declaration check. Throwing bodies only make signatures compilable. They describe no runtime path. Implement only the public surface specified here and the corresponding behavior in the design contract.
+Candidate API revision 2. Java 25, compiled with JDK 27. Each Java fence is one source unit for an isolated declaration check. Throwing bodies only make signatures compilable. They describe no runtime path. Implement only the public surface specified here and the corresponding behavior in the design contract.
 
 Use the execution-local section and the execution-api coordinator contract. Only the published workspace and execution-api artifacts are direct Korda dependencies. No sandbox, native SDK or network client. Every parameter, component and collection entry is non-null. Reject null with NullPointerException and malformed shape with IllegalArgumentException. Defensively copy ordered lists and maps on construction, expose immutable views. Borrow workspace roots and invoke host callbacks on the bounded I/O executor. Operational failures use the public execution-domain ExecutionException.of factory. Do not grant default trust.
 
@@ -8,7 +8,7 @@ For each type, the text immediately below its heading is the Javadoc obligation 
 
 ## TrustedCommands
 
-`authorize` (XL-A/B) is a synchronous trusted callback under a live workspace pin. Verify principal, explicit LOCAL_TRUSTED scope, executable and input digests, approved cwd, whole argument vector, script, environment and deadline. Refuse unsupported mandatory restrictions with LIMIT_UNENFORCEABLE or ISOLATION_UNAVAILABLE. Return a one-use local binding or throw an execution-domain refusal. Do not retain the pin. `recover` (XL-C) inspects independent target-side launch evidence under the same intent. Return UNKNOWN and CLEANUP_PENDING for ambiguous identity or unproven group release. Never send a signal or launch a process from this callback.
+`authorize` (XL-A/B) is a synchronous trusted callback under a live workspace pin. Verify principal, explicit LOCAL_TRUSTED scope, executable and input digests, approved cwd, whole argument vector, script, environment and deadline. Refuse unsupported mandatory restrictions with LIMIT_UNENFORCEABLE or ISOLATION_UNAVAILABLE. Return a one-use local binding or throw an execution-domain refusal. Do not retain the pin. `record` (XL-F) durably binds the exact observed process and approved executable identity to the original intent under the independent host supervisor before returning. Duplicate identical proof is harmless. A competing binding, expired fence or unavailable proof excludes successful handoff. `quiescent` (XL-F) requires matching group, owner and proven empty membership. It returns false on absent proof and never initiates a launch or signal. `recover` (XL-C) inspects independent target-side launch evidence under the same intent. Return UNKNOWN and CLEANUP_PENDING for ambiguous identity or unproven group release. Never send a signal or launch a process from this callback.
 
 ```java
 package io.github.izuloom.korda.execution.local;
@@ -16,10 +16,13 @@ package io.github.izuloom.korda.execution.local;
 import io.github.izuloom.korda.execution.CallContext;
 import io.github.izuloom.korda.execution.ExecutionSpec;
 import io.github.izuloom.korda.execution.Recovery;
+import io.github.izuloom.korda.execution.ProcessView;
 import io.github.izuloom.korda.workspace.RootPin;
 
 public interface TrustedCommands {
     public LocalBinding authorize(ExecutionSpec spec, CallContext ctx, RootPin pin);
+    public void record(String intentId, ProcessView observed, String bindingDigest);
+    public boolean quiescent(String intentId, String processRef);
     public Recovery recover(String intentId);
 }
 ```
