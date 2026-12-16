@@ -84,9 +84,9 @@
     },
     {
       "id": "harness",
-      "revision": 2,
+      "revision": 3,
       "reviewAfter": [],
-      "sha256": "f4aace8d62420dde067328e4eb07ca053c4d931b7e14c1425f659ec249da88bf"
+      "sha256": "bc86c6f28abbd5fa09dfeeef3179556c1078c0f6a72c80eb90c0e3e240207c0b"
     },
     {
       "id": "usage",
