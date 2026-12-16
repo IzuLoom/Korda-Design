@@ -37,3 +37,4 @@ The [Plan handoff](https://github.com/IzuLoom/Korda-Plan/blob/docs/headless-libr
 - [Context capacity and model usage](usage.md)
 - [MCP protocol, directory and gateway](mcp.md)
 - [ADK orchestration and Google Cloud adapter](adk.md)
+- [SEARCH-01 · Versioned search over authorized chunks](search.md)
