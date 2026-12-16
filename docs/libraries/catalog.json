@@ -74,13 +74,13 @@
     },
     {
       "id": "mcp-bridges",
-      "revision": 1,
+      "revision": 2,
       "reviewAfter": [
         "mcp",
         "device",
         "execution"
       ],
-      "sha256": "04d068bc532b2740f4c8c6f9b48ba8efc7a9161762c5875e9e36a4ae0ecc3b14"
+      "sha256": "e4f4006f3d407599682402105a5d998ca4465e9e9a06c3a89fd68273271bb557"
     },
     {
       "id": "harness",

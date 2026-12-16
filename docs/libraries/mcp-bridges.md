@@ -1,6 +1,6 @@
 # Connect explicit MCP tools to devices and controlled execution
 
-**MCP-02 · revision 1 · documented candidate.** Two separately published Java adapters implement `io.github.izuloom.korda.mcp.ToolHandler` from MCP-01. No adapter depends on its peer, a transport implementation, an MCP client or server, a model SDK, Spring, an installed native runtime or any product account. A host chooses which handlers to register. MCP protocols stay at the service edge. Start only explicitly declared operations with typed inputs under live authority.
+**MCP-02 · revision 2 · documented candidate.** Two separately published Java adapters implement `io.github.izuloom.korda.mcp.ToolHandler` from MCP-01. No adapter depends on its peer, a transport implementation, an MCP client or server, a model SDK, Spring, an installed native runtime or any product account. A host chooses which handlers to register. MCP protocols stay at the service edge. Start only explicitly declared operations with typed inputs under live authority.
 
 ## Decisions and evidence
 
@@ -138,3 +138,152 @@ Use one text block containing the state and the structured object. Copy a verifi
 ## Composition and release
 
 Jackson Core 3.2.1 was checked against [Central](https://repo.maven.apache.org/maven2/tools/jackson/core/jackson-core/3.2.1/jackson-core-3.2.1.pom), observed POM SHA-256 `f927d4f4d318643eb8fc201636d6abda994fc1225f55d9dac17b7273adf789aa`. Apply the exact MCP-01 selection including databind, YAML and Core 3.2.1 and annotations 2.22 from the published Korda core. Require identical effective trees under Maven and Gradle. Use independent processes when a connector, Boot host, Google adapter or MXC runtime resolves a different JSON or SDK baseline. A host can implement `DeviceClient` or `ExecutionService` as a trusted authenticated proxy to its execution or routing service. Such a boundary must preserve endpoint, current authorization, framed digests, attempt and operation identity, deadline and cancellation semantics. No local dependency substitution, global override or serialization of Java objects across the boundary. Exercise each combination independently. Verify the standalone adapter with an external consumer implementing public ports, then verify real host composition before advertising that combination. Require identical behavior in real native binaries for both bridge modules including malformed data, async completion and cleanup. A JVM-only provider cannot satisfy these bridge gates.
+
+## Implementation decisions
+
+These seven decisions complete MCP-02. All public declarations remain in the two adapter catalogs. Database layouts below define the host-side records and fixture transaction semantics. Neither adapter selects or packages a database driver. An in-memory double is restricted to pure mapping tests.
+
+### 1. Freeze route identity and wire bytes
+
+Use case-sensitive service IDs and canonical UTF-8. The gateway owner binds the MCP identity domain to the Device principal tenant and subjectRef to its opaque subject. Distinct accounts cannot share this pair. If issuer-specific identifiers require remapping, the host must provision these canonical opaque aliases before it constructs the MCP identity. A grant issuance must compare the selected target and recomputed payload digest to that same authenticated identity. The receiver ignores identity data in arbitrary metadata. No unversioned forwarding fallback.
+
+Build the POM with the exact Jackson Core 3.2.1 implementation dependency and apply MCP-01's reviewed runtime selections through the released Korda core. Use `JsonFactory.builder()` and `StreamReadFeature.STRICT_DUPLICATE_DETECTION`. Shape validation occurs in this order.
+
+1. Check the negotiated envelope byte bound in the Device transport. Reject a decoded payload above 32768 bytes. Validate strict UTF-8 and a single root object. Reject unknown keys and out-of-order fields, then read actual strings and explicitly reject isolated surrogate code units. Duplicate detection alone does not establish valid scalar data.
+2. At each level count the exact encoded bytes, decoded string lengths, nesting and tokens against both parent contracts. Apply the same checks to embedded argumentsJson, content json and structuredJson. Re-encode the outer object in the specified order using minimal escapes and compare bytes. Preserve the inner input strings exactly, including legal insignificant whitespace. Never defer validation until after a typed handler has started.
+3. Compare the configured route, tool key, capability, input/output schema IDs and authorization proof against the immutable snapshot. Reject an unknown outcome or attempted serialized Java class name. No field discriminator selects a class. Use the fixed `Method<DeviceInput,DeviceOutput>` and the two registered codecs. `Services.register` precedes `manifest` and the transport invokes `Services.invoke` using the authenticated context and canonical input bytes.
+
+Use the existing r1/v1 fixture. The following values are for exact payload bytes without LF. Unpadded base64url follows [RFC 4648 section 5](https://www.rfc-editor.org/rfc/rfc4648.html#section-5). The Device transport's own negotiated limit applies again after expansion.
+
+| Value | Bytes | SHA-256 |
+| --- | --- | --- |
+| DeviceInput for text ok | 65 | 0a8569b41ec15ed062431c9680c6242f808ddcdd0b48a5f01c7e84d60338b3a4 |
+| DeviceOutput for text ok | 94 | c6caf81e80f4a0e61b8dae74e934bf918b541156df56a13e63567eb35267ec67 |
+| Progress `{"value":"2","total":"5"}` | 25 | 7d6ff68a4a4cc33c54d4bf8f82d0359d910cefb7b8d420b24b1863fd77ea194b |
+| Subject s1, pc-2/worker/i-4, service mcp, invoke, version 1 and input, framed | 122 | 95f915d75b111bbd58b864da5ee89ca26d208ef6d691dbb59c49e30b101f7142 |
+
+The canonical output payload is `eyJvdXRjb21lIjoiU1VDQ0VTUyIsImNvbnRlbnQiOlt7InR5cGUiOiJ0ZXh0IiwianNvbiI6IntcInR5cGVcIjpcInRleHRcIixcInRleHRcIjpcIm9rXCJ9In1dfQ`. The progress payload is `eyJ2YWx1ZSI6IjIiLCJ0b3RhbCI6IjUifQ`. Render finite progress values as plain decimal strings using BigDecimal.valueOf(value).stripTrailingZeros().toPlainString(), with either signed zero normalized to `0`. Drop a sample exceeding 64 decimal characters. Omit absent total. No text message goes into WSS progress. Require the original device request ID as stream ID, strictly increasing sequence and bounded positive total. A declined sink offer coalesces into the newest sample only.
+
+### 2. Serialize device admission and delivery
+
+Use one callback mailbox per device request. A worker consumes the mailbox, and the scheduler only posts deadlines or cancellation checks. Keep one pending terminal callback, one stop request and one latest progress sample. Admit under a short lock that checks seal state, bridge count <32 and route count <4. Reserve both counters in the same transition. All asynchronous callbacks include their captured operation token and may settle only that operation. Release both counters exactly once on terminal, even if a callback throws synchronously.
+
+```text
+outbound(incoming, configured)
+  check tool key, endpoint, current grants and exact schema, reserve both permits
+  encode the canonical input once, calculate digest and clamped absolute deadline
+  await issue, reject a grant expiring before the proposed deadline
+  await gateway RESERVED append, reject if sealed, expired or cancellation already won
+  mark possible write, call the injected DeviceClient once with that endpoint and method
+  install progress and result observers, append SENT and hold early results until commit
+  validate response, recheck disclosure permission, append OBSERVED before release
+  if post-write proof fails, append RECONCILE and return UNKNOWN without raw content
+
+receiver(context, input)
+  require current transport reservation consumption and matching authorized target
+  recompute digest from context principal and canonical input, await receive
+  check actual local policy against decoded arguments and the registered route
+  allocate local request reference and call ID, bind to the device request ID
+  append receiver RESERVED, check cancellation and deadline again
+  invoke exactly one local handler after the authorized transition
+  append SENT, observe an immediate result only after this commit
+  validate content and current disclosure, commit observation before returning
+```
+
+Dispatch admission belongs to the authoritative Device journal. A duplicate RESERVED audit write alone never grants another admission. A connection handover may deliver a historical result on the new verified connection without admitting new work under an old lease. The bridge never stores a connection as an execution target. On a client-call exception after entering possible-write, classify UNKNOWN unless the transport proves refusal before handoff. A lost SENT acknowledgement triggers reconciliation even if an early result arrived. Keep observed facts under restricted storage for a fresh authorized query.
+
+### 3. Persist correlations without persisting credentials
+
+Use opaque subjects and binary identifier comparison. The reference host stores UTF-8 tokens as case-sensitive text, SHA-256 as exactly 64 lowercase hex, revisions as positive signed 64-bit integers and instants as signed UTC epoch milliseconds. Nullable values are marked optional. Do not store raw arguments, bearer strings, credential references, model text or process channels.
+
+| Relation and primary key | Fields and indexes | Transaction |
+| --- | --- | --- |
+| bridge_attempt(domain, subjectRef, side, requestRef, deviceRequestId) | side GATEWAY or RECEIVER, toolCallId, operationKey, digest, state, receiptId optional, revision, observedMs. Unique (domain,subjectRef,side,deviceRequestId). Index (domain,subjectRef,operationKey), (state,observedMs). | Insert first RESERVED row at revision one. Compare stored key, call identity and digest before observing an existing row. Update with previous revision and permitted state. |
+| bridge_transition(domain, subjectRef, side, requestRef, deviceRequestId, state) | Parent foreign key, revision, digest, receiptId optional, recordedMs. Unique parent plus revision. | Insert in the same transaction as the attempt projection. An exact duplicate returns success. Conflicting values reject and mark the attempt for investigation. |
+| bridge_receipt(domain, subjectRef, receiptId, receiptRevision) | Verified origin, deviceRequestId, bodyDigest, recordedMs. Index deviceRequestId and origin. | Host receipt inbox persists the immutable fact before acknowledgement. Match the reference on projection. No second effect on repeated ingest. |
+
+The side is a trusted host journal namespace, selected at assembly. For a process serving both directions, use two bridge instances bound to their respective append ports. Key dispatch and audit separately. One operation may legitimately have more than one observer. A transport retry must keep the same stable operation key and payload, and must use the authorized receipt or state lookup rather than an automatic repeat invoke.
+
+Use a single writer transaction with the order attempt → transition. Lock the attempt or atomically insert it, compare identity, digest and stage, insert the transition and update revision, then commit before completing the stage. On conflict roll back the whole transaction. On an indeterminate commit, query the transition with the same key and exact values. Repeating an immutable audit append is allowed. Starting another handler is forbidden. Receiver and gateway journals are independent. A network send cannot be atomically committed with them. A crash at this boundary must leave a lookup instruction and never pretend distributed exactly-once execution.
+
+### 4. Derive and reserve the execution identity
+
+The trusted host maps (domain,subjectRef) into an injective execution subject. Use the local registry's immutable opaque subject ID. Require a current relay authority binding the exact subject, action, route key, recipe digest, workspace and operation. The authority service records that binding on the issued context's unique request ID. Every EffectIndex method validates the host binding rather than trusting reconstructed Java record values. This gives the index the required route and issuer context without passing bearer data into it.
+
+The execution request digest covers these 13 separately framed values with four-byte unsigned big-endian lengths. The last field is exact JSON, not its hash. The fixture recipe digest below is a synthetic test value of 64 lowercase a characters. Computing this framing does not approve any real recipe.
+
+```json
+["mcp-execution/1","local","echo","v1","echo1","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","pc-2","worker","i-4","w-8","12","0","{\"operationId\":\"00000000000000000000000000000009\",\"text\":\"ok\"}"]
+```
+
+| 228-byte framed vector | SHA-256 |
+| --- | --- |
+| Original | e72a8b303b5f536a90f395dac3dac991d15d21d74ec69ce2221404405224acd3 |
+| Detached field changed from 0 to 1 | e0407642ec4407f60f960aec8703d0bc03610d8523a8a5cce54709c1ff503ebb |
+| Original detached flag, inner JSON fields reordered to text then operationId | 489790da568dd5e3d4668fb827262ea1dd403d132ae175d8482a740f65e2c635 |
+
+Copy all other fields unchanged in the two mutations. Each mutation under an existing operation ID must fail before submission. Re-authorized queries carry only operationId and use the original durable binding. They never recalculate the invocation digest from a status or cancellation request.
+
+| Relation and primary key | Required fields | Index and constraint |
+| --- | --- | --- |
+| bridge_effect(subjectKey, operationId) | requestDigest, executionId, target, workspaceId, generation, routeKey, recipeDigest, stage, revision, specDigest optional, receiptId optional, createdMs, changedMs | Unique executionId. Index (stage,changedMs). Require generation and revision positive. Preserve immutable identity and digest. |
+| bridge_admission(subjectKey, operationId) | planId, executionId, specDigest, policyDigest, evidenceDigest, approvedUntilMs, trustedPolicyRef | Foreign key to effect. Unique planId. Store only an opaque reference to restricted policy evidence. Require matching authoritative plan when moving into SUBMITTING. |
+| bridge_settlement(subjectKey, operationId, receiptRevision) | receiptId, verifiedOrigin, executionId, evidenceDigest, outcome, cleanup, endedMs | Unique (verifiedOrigin,receiptId,receiptRevision). Require a verified receipt from the execution store. Never replace a conflicting row. |
+| bridge_retired(subjectKey, operationId) | executionId, requestDigest, retiredMs | Permanent identity tombstone. Compare before claiming an absent row. Protect deletion of unsettled records by foreign keys and the retention transaction. |
+
+The host captures the admission facts in its trusted approval store during plan issuance. In the transition transaction resolve the admission by operation and execution ID under that same subject and require an identical trusted spec digest. The settlement host reads its authoritative receipt store under renewed authority before committing the settlement projection. A remote port must carry a verified immutable proof into host storage first. An unavailable corroborating record leaves work unresolved. Never accept a Binding alone as evidence or infer a terminal receipt revision from the index revision.
+
+### 5. Fence concurrent creators and cancellations
+
+Use the same order in all mutating transactions. Lock the subject's operation identity, compare live authority and tombstone, then effect, admission and settlement in that order. In a database supporting serializable isolation use a short transaction and unique insert. For the single-node SQLite fixture use BEGIN IMMEDIATE, foreign keys on, WAL and synchronous FULL. Follow [SQLite atomic conflict handling](https://www.sqlite.org/lang_upsert.html), [WAL](https://www.sqlite.org/wal.html) and [PostgreSQL transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html). No transaction remains open across a provider call or network wait.
+
+```text
+claim(subject, operation, digest)
+  begin serialized transaction and verify live authority
+  reject any retired identifier
+  insert RESERVED, revision 1, fresh execution ID if absent
+  read exact (subject, operation), compare digest in full
+  on mismatch abort and return BAD_INPUT
+  commit and return created only for the winner of the insert
+
+advance(expected, replacement)
+  verify immutable components and exact revision increment
+  require an allowed state pair and its corroborating records
+  update where subject, operation, execution, digest, revision and stage match
+  commit corroborating records and projection together if one row won
+  otherwise rollback, return false, load winner for observation only
+
+submit(claim)
+  require caller is creator, live evidence and complete immutable specification
+  authorize and plan once, approve the exact decision, compare all bindings
+  attempt RESERVED to SUBMITTING with verified spec digest
+  if lost, inspect only
+  call ExecutionService.submit once, require returned execution ID
+  attach only through SUBMITTING to ATTACHED and observe or return ACCEPTED
+  any ambiguous boundary goes to UNCERTAIN, never to a second submit
+```
+
+To reconcile a fresh receipt while the row is still SUBMITTING, first advance to UNCERTAIN then RECORDED. A confirmed pre-submit denial transitions only RESERVED → DENIED. An admission commit with unknown outcome is not a creator permit. If a grant is no longer valid after the submission fence, prohibit the delayed call and reconcile the reservation. Before a new claim, an already observed caller cancellation seals the local task and sends nothing. When cancellation arrives while claim is in flight, a successful creator callback must seal RESERVED → DENIED before returning. It cannot start materialization or reenter eligibility. The active actor and status/cancel handlers share one row, with the authoritative compare-and-set as the tie-breaker.
+
+### 6. Bound observations, errors and recovery
+
+At most four active calls per authenticated identity and sixteen per execution bridge. Keep a separate coalesced stop flag for each active operation and process expiry independently of subscriber demand. A new explicit status or cancel tool still requires fresh authorization. A current caller's stop request uses its own call's control slot, so saturation cannot deadlock cancellation. A scheduler posts work onto the bounded actor, never executes user callbacks. Only phases strictly newer than the last observed revision are exposed. A new progress subscriber never receives raw channel output. On a stale event cursor, fetch a new authorized snapshot before attaching to its returned cursor. Never reset to the beginning to mask a gap.
+
+| Failure or proof | Outer observation | Mandatory recovery behavior |
+| --- | --- | --- |
+| Invalid canonical bytes, route mismatch, signature or authority rejection before effect | REFUSED or the protocol BAD_INPUT projection | Zero handler or submit calls. Reveal no hidden route, subject or prior receipt. |
+| Device capacity exceeded, unavailable admission store or elapsed deadline before handoff | REFUSED and bounded reason | Release permits. A future operation needs a fresh authorized entry. |
+| Stop merely received, operator disconnected, outstanding callback expired or unverified remote receipt | REQUESTED on verified cancellation request, UNKNOWN for uncertain effect | Keep pending durable facts. A status read reauthorizes and reconciles. No new submit. |
+| Known terminal receipt with changed digest, generation or policy | UNKNOWN, quarantine mismatched evidence | Preserve the prior verified revision and request independent reconciliation. |
+| Verified clean success, known application failure or proven stop | SUCCESS, TOOL_ERROR or CANCELLED | Commit settlement before disclosure. No unauthorized content. A query can itself succeed while reporting a failed process. |
+| Failed cleanup on nominal success | TOOL_ERROR with the authorized process state and CLEANUP_PENDING | Withhold artifact export. Verify cleanup independently before freeing the workspace. |
+
+Restart with admission sealed. Validate schema markers and durable constraints, read unresolved attempts by (state,observedMs), then effects by (stage,changedMs), 128 records per keyset page with primary key as tie-breaker. For each row use current authority to query Device dispatch or execution evidence. A prior RESERVED row without a proved owner must remain blocked. RECONCILE and UNCERTAIN have observation rights only. A confirmed terminal result may be redelivered after authorization. Expired access keeps audit facts protected and inaccessible to that caller. Open unrelated routes only after old ownership is fenced and outstanding work accounted against capacity.
+
+### 7. Migration and independent mechanism evidence
+
+Initialize schema version one under an exclusive migration lock. Validate type, collation, uniqueness and foreign keys and write the version marker in the same transaction. Additive migration creates new columns as nullable, backfills in keyset chunks with per-row revision checks, compares identity sets and transition counts and verifies every stored digest. A second run is idempotent. Seal admissions for final comparison. Require zero missing or duplicate rows before advancing the marker. Preserve identity tombstones and all ambiguous records. Before accepting a new effect roll back by switching back to the untouched store. After a new effect, fence both stores and reconcile forward. Never restore a backup that makes an existing operation ID claimable. Purge only settled body data after the longer of seven days and the authorized retry horizon. Unknown schema version, failed integrity checks or missing authority proof block the affected host.
+
+**mechanism_verified**, Linux x86_64, Python 3.15.2, SQLite 3.53.1, Oracle JDK 27.0.1.1 targeting release 25 and Jackson Core 3.2.1. Independent Python big-endian framing and Java ByteBuffer plus MessageDigest produced the same original 228-byte SHA-256 above. Jackson strict duplicate detection rejected repeated text with StreamReadException. Token iteration still returned one isolated surrogate for an escaped lone high surrogate. The explicit scalar check is mandatory.
+
+A disposable local WAL database with FULL synchronization ran 32 independent connections at a barrier. Exactly one unique effect insert and one conditional RESERVED revision-one to SUBMITTING revision-two update succeeded. A child process exited abruptly before committing revision three. Reopening retained SUBMITTING/2. The same child procedure exiting immediately after commit retained UNCERTAIN/3. A stale revision-two update affected zero rows. A reconciliation advanced to RECORDED/4 with one receipt row after two identical inserts. Integrity check returned ok. This verifies transaction primitives and process-exit durability only. It provides no proof of multi-node fencing, power-loss behavior, actual execution policy, cross-process authentication, AOT or the future Java adapters.
