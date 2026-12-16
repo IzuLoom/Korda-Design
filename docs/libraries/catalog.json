@@ -27,11 +27,11 @@
     },
     {
       "id": "sandbox",
-      "revision": 1,
+      "revision": 2,
       "reviewAfter": [
         "workspace"
       ],
-      "sha256": "9dae9a1e216268dbfc0e9f3e6e40d44c5f003096feba207d262e603323a46a34"
+      "sha256": "46f5f0b9a98961f98fd59f77cb5df491341f50136ab88998c353745707e6dc3c"
     },
     {
       "id": "execution",
