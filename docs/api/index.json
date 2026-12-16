@@ -268,8 +268,8 @@
     },
     {
       "artifact": "execution-device",
-      "revision": 2,
-      "sha256": "7d8cddf2368c9984aed75751d0fb616a4c34d195c79ccb0170dfe47a994db1c4",
+      "revision": 3,
+      "sha256": "0e980915ba6fb5ba0541a66489c2a1166a8c38770a30a3eb61b7871e201313c6",
       "topLevel": [
         "io.github.izuloom.korda.execution.device.DeviceExecutionEndpoint",
         "io.github.izuloom.korda.execution.device.DocumentRef",
@@ -278,14 +278,15 @@
         "io.github.izuloom.korda.execution.device.ReceiptSender",
         "io.github.izuloom.korda.execution.device.RecoveryPosition",
         "io.github.izuloom.korda.execution.device.RemoteExecution",
+        "io.github.izuloom.korda.execution.device.ResolvedGrant",
         "io.github.izuloom.korda.execution.device.Route",
         "io.github.izuloom.korda.execution.device.RoutePage",
         "io.github.izuloom.korda.execution.device.RouteStore",
         "io.github.izuloom.korda.execution.device.WriterLease"
       ],
-      "classCount": 11,
-      "publicMemberCount": 74,
-      "abiSha256": "28ec9a290813d46494422d068a434363e08f4fed524f19d351b74736acdfd868"
+      "classCount": 12,
+      "publicMemberCount": 82,
+      "abiSha256": "e6b5d01a627d3ff5f265ae0feef76a74f897c979995e4bfc7ab06b01ffbb0808"
     },
     {
       "artifact": "mcp-core",

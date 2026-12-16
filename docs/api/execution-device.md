@@ -1,6 +1,6 @@
 # execution-device public Java declarations
 
-EXD-C01 revision 2 · `io.github.izuloom.korda:execution-device:0.1.0` · Java 25 baseline · execution wire v1.
+EXD-C01 revision 4 · declaration revision 3 · `io.github.izuloom.korda:execution-device:0.1.0` · Java 25 baseline · execution wire v1.
 
 Each unit is a declaration specimen only. The descriptions are Javadoc obligations for each listed member, including canonical record constructors and accessors. The only other public Korda types are imported from the exact 0.1.0 releases of workspace, execution-api and device-contracts. Domain-specific CallContext, CancelAck, Observation and ExecutionException always come from execution-api. Jackson Core 3.3.0 is private. No implementation types, credentials, file paths or remote exception classes cross these signatures.
 
@@ -80,7 +80,7 @@ Verification · EXD-01 through EXD-09, EXD-12.
 
 ## GrantResolver
 
-tenant returns the verified tenant of a live authority. approved retrieves the complete immutable existing approval and never creates consent. issue returns an opaque reference for an exact operation ID from the nine-entry method table, endpoint, input SHA-256, host identity, call key and expiry. resolve verifies those facts, current epoch, trace and trusted forwarded principal, then returns an attenuated execution context. A narrowed deadline is the minimum of live host, grant and operation limits. confirmRestricted attests the exact service, endpoint and live sandbox capability before plan and immediately before submit. False or absence of proof produces ISOLATION_UNAVAILABLE before a launch. Never build authority from peer fields alone. watchWriter atomically verifies and subscribes to the authenticated submit connection and grant while the InvocationContext is live. Return a separate loss signal tied to the exact execution, subject, endpoint and connection epoch, without retaining invocation callbacks. Fail closed on a missing watcher.
+tenant returns the verified tenant of a live authority. approved retrieves the complete immutable existing approval and never creates consent. issue returns an opaque reference for an exact operation ID from the nine-entry method table, endpoint, execution ID, inner SHA-256, DEV-C01 dispatch digest, host identity, call key and expiry. resolve verifies those facts, current epoch, trace and trusted forwarded principal, then returns the bound ID and attenuated execution context. Allow a second live resolution of this exact invocation after an asynchronous load. A narrowed deadline is the minimum of live host, grant and operation limits. confirmRestricted attests the exact service, endpoint and live sandbox capability before plan and immediately before submit. False or absence of proof produces ISOLATION_UNAVAILABLE before a launch. Never build authority from peer fields alone. watchWriter atomically verifies and subscribes to the authenticated submit connection and grant while the InvocationContext is live. Return a separate loss signal tied to the exact execution, subject, endpoint and connection epoch, without retaining invocation callbacks. Fail closed on a missing watcher.
 
 ```java
 package io.github.izuloom.korda.execution.device;
@@ -96,10 +96,11 @@ import java.util.concurrent.CompletionStage;
 public interface GrantResolver {
     CompletionStage<String> tenant(CallContext context);
     CompletionStage<ApprovedPlan> approved(String planId, CallContext context);
-    CompletionStage<String> issue(String operation, Endpoint target, String inputDigest,
+    CompletionStage<String> issue(String operation, Endpoint target, ExecutionId executionId,
+                                  String inputDigest, String dispatchDigest,
                                   CallContext authority);
-    CompletionStage<CallContext> resolve(String operation, InvocationContext invocation,
-                                         String inputDigest);
+    CompletionStage<ResolvedGrant> resolve(String operation, InvocationContext invocation,
+                                           String inputDigest, String dispatchDigest);
     CompletionStage<WriterLease> watchWriter(InvocationContext invocation, ExecutionId id,
                                               CallContext context);
     CompletionStage<Boolean> confirmRestricted(Endpoint target, ExecutionService service,
@@ -108,6 +109,21 @@ public interface GrantResolver {
 ```
 
 Verification · EXD-02, EXD-04, EXD-05, EXD-08, EXD-10, EXD-V07.
+
+## ResolvedGrant
+
+Host-authenticated immutable binding. Require a non-null original execution ID and a non-null reduced execution-api context for this invocation. No credential material. Compare the complete binding again after a referenced load and before any execution call. Redact diagnostic rendering.
+
+```java
+package io.github.izuloom.korda.execution.device;
+
+import io.github.izuloom.korda.execution.CallContext;
+import io.github.izuloom.korda.execution.ExecutionId;
+
+public record ResolvedGrant(ExecutionId executionId, CallContext context) {}
+```
+
+Verification · EXD-R01, EXD-R02.
 
 ## WriterLease
 
@@ -129,18 +145,19 @@ Verification · EXD-V03, EXD-V07.
 
 ## Route
 
-One durable local view per authorized execution. Bind tenant, subject reference, ID, target from workspace, workspace generation, approved epoch, digests, plan and expiry immutably. Validate positive epoch and revision. A present cursor follows the execution-api opaque cursor format. receiptRevision is zero only for absent receiptId, positive otherwise. Record later receipt revisions only after verifying matching identity and effect. Never infer a target outcome from this record's observation.
+One durable local view per authorized execution. Copy stdin from the verified command and keep it immutable. submitClaimed starts false and can change only once to true in a successful route CAS. The flag proves neither admission nor process creation. Bind tenant, subject reference, ID, target from workspace, workspace generation, approved epoch, digests, plan and expiry immutably. Validate positive epoch and revision. A present cursor follows the execution-api opaque cursor format. receiptRevision is zero only for absent receiptId, positive otherwise. Record later receipt revisions only after verifying matching identity and effect. Never infer a target outcome from this record's observation.
 
 ```java
 package io.github.izuloom.korda.execution.device;
 
 import io.github.izuloom.korda.execution.ExecutionId;
+import io.github.izuloom.korda.execution.InputMode;
 import io.github.izuloom.korda.execution.Observation;
 import io.github.izuloom.korda.workspace.WorkspaceRef;
 import java.time.Instant;
 import java.util.Optional;
 
-public record Route(String tenant, String subjectRef, ExecutionId executionId, WorkspaceRef workspace, String specDigest, String policyDigest, String planId, long approvedEpoch, Instant expiresAt, long revision, Observation observation, Optional<String> cursor, Optional<String> receiptId, long receiptRevision) {}
+public record Route(String tenant, String subjectRef, ExecutionId executionId, WorkspaceRef workspace, InputMode stdin, String specDigest, String policyDigest, String planId, long approvedEpoch, Instant expiresAt, long revision, boolean submitClaimed, Observation observation, Optional<String> cursor, Optional<String> receiptId, long receiptRevision) {}
 ```
 
 Verification · EXD-03, EXD-04, EXD-05, EXD-09.
