@@ -9,9 +9,9 @@
   "contracts": [
     {
       "id": "engineering",
-      "revision": 1,
+      "revision": 2,
       "reviewAfter": [],
-      "sha256": "039e0f5f48b5c3d350e284797df1a3e1fa24b6fafcd4cebb7395decde73ac1ea"
+      "sha256": "b7da6a487f28a2aadba394235f5ce8b31c03ba40f34ee22bf5b5c26d122779cd"
     },
     {
       "id": "workspace",
