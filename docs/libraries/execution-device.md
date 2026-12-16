@@ -1,6 +1,6 @@
 # Remote execution over an authenticated device
 
-EXD-C01 · revision 1 · candidate · service `execution` version 1.
+EXD-C01 · revision 2 · candidate · service `execution` version 1.
 
 ## execution-device
 
@@ -120,3 +120,112 @@ Quota ≤1 TiB per transfer, 4 MiB parts, zero-based indexes, exactly the final 
 - [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html) sections 8.8, 13, 14 and 15 inform validator, conditional and range handling. [RFC 9530](https://www.rfc-editor.org/rfc/rfc9530.html) distinguishes message and representation digests. The route layout, grants, quotas and replay rules are application decisions. [JDK Flow](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/Flow.html) informs demand handling.
 - Source and binary inspection only. Central Jackson Core 3.3.0 SHA-256 `1496eda4c353276416bd4f672fb3f98be95fb4c86707e8ffcebe04425d63aa63`, same constraint APIs and provenance steps as DEV-C01. Use that graph with the JDK client and worker. Keep the stock Boot Gateway in a separate process. Version conflicts block same-process integration.
 - An actual non-GUI Native Image consumer of the client and of the worker is mandatory on each declared host. Initialize TLS, clocks, credentials and process state at runtime. Execute the same typed adapters and byte checks in the JVM and native images with no fallback. Underlying service availability, real sandbox operation and replays through independent gateways remain `not_run` pending the implementation plan.
+
+## Implementation decisions
+
+### 1. Host composition and trust order
+
+Use a distinct protected runtime and journal for each tenant, target tuple and SANDBOX_REQUIRED mode. A submitter injects its already resolved Endpoint, authenticated DeviceClient and tenant-scoped RouteStore. The target supplies the very same ExecutionJournal, ExecutionService, output reader, TransferService, ArtifactStore and approval authority as its restricted executor. Reject an unprovable binding. Use the worker's verified InvocationContext and live lease to obtain the approved epoch. Never cast the client to a particular connector. Register all ten method descriptors before freezing Services and discard the unpublished table on any registration error. Host-provided HTTPS ingress lives on a trusted configured server. The worker only makes outbound calls, including for staging and historical receipts. No implicit server, database driver or public worker port.
+
+Three independently verified digests cover different bytes.
+
+- `ExecutionDigests.spec` covers immutable typed execution inputs using execution-api binary framing.
+- `GrantResolver.inputDigest` is SHA-256 of the **complete canonical method input** before reference wrapping. Bind operation, target, subject, policy, execution ID, operation key, payload and expiry to the grant.
+- DEV-C01 dispatch digest covers original authenticated subject, target, method and exact Device payload, including the wrapper when used. Its key covers tenant, verified subject and device idempotency key.
+
+Authorize the envelope first. Check the outer digest against the host record binding the grant to its immutable reference. For inline input compute the inner digest directly. For a referenced input use the authenticated descriptor's digest for preliminary authorization, check purpose, owner, target and expiry, load bytes once, compare length and SHA-256 and confirm the live grant covers these exact bytes. Only then fully decode and dispatch. A one-shot stdin reference is bound to the original writer connection epoch. An interrupted load yields INPUT_UNKNOWN and cannot cause another write.
+
+### 2. Byte identity and allocation limits
+
+Use compact UTF-8 with DEV-C01 escaping, no BOM or newline. Record field order follows EXD-C01. Sort maps with FileRef keys as ordered file/blob pairs by unsigned framed file bytes. String-keyed maps sort by unsigned UTF-8. Encode enum keys by spelling. Emit int values as numbers and all long values as canonical decimal strings. Omit absent optionals. Empty initial Cursor is `""`, an authorized zero-length output is `""` and the EOF response is `{}`. Reject duplicate fields, invalid surrogate, unknown method or variant, extra root, null and noncanonical identity. Extensions belong to the Device envelope. Version the method for changed payloads.
+
+The following seven lines are exact fixture bodies. Line 3 verifies encoding before mandatory one-shot wrapping. Line 7 is a transfer service response.
+
+```jsonl
+{"executionId":"e9","channel":"STDOUT","offset":"0","maxBytes":3}
+{"channel":"STDOUT","offset":"0","bytes":"YWJj","eof":true,"truncated":false}
+{"executionId":"e9","chunk":{"seq":"1","bytes":"YWJj"}}
+{"executionId":"e9","reason":"CALLER_CANCEL","graceMs":"2000"}
+{"executionId":"e9","after":"","limit":64}
+{"events":[],"next":"","more":false}
+{"id":"tr9","partSize":4194304,"present":[0,1],"committed":true,"expiresAt":"1800000600000"}
+```
+
+| Fixture | Octets | SHA-256 |
+| --- | ---: | --- |
+| Output request | 65 | `82866772ee3713defcbe6d2f994cd2f5a7d7ab77ce42deeea972a292c2ad7024` |
+| Output response | 77 | `cf7c2b2ad5031ae15d059aa99086de96c79a5a0f85b04dacb3735da95ede217c` |
+| Input before storage | 55 | `ac69a4fc239d115b8c53e13af45a8a31684dc70eeb95b1caa9cad4f95459e115` |
+| Cancel | 62 | `068195ae7aa99c7ef7dfda793ec632d27389536d95d777d51a1cc01aaccc9f71` |
+| Attach | 42 | `898ead7531a5b1a31834ef6e92946e2034e1553b2aa4821520d5da2b2e95868b` |
+| Empty page | 36 | `4e5ea512a23ea2eb07073aec2cea71e0525135b3637f113e74163cac7b728da7` |
+| Transfer state | 92 | `8ca8c8c2ddad5fb45f7cd8c84ac051909ff8cfcbfb40abe3f24f0717d1a4417b` |
+
+Frame `execution/v1`, `output`, `k9` and `e9` with big-endian unsigned 4-byte byte lengths. SHA-256 is the operation key in this exact 462-byte Invoke with digest `3d917d88da5e71e602377f12e0253f0f56886aa34fb9b1db7d0d96bbb06296bf`. For verified subject `s1` its separate DEV-C01 dispatch digest is `26c9a5e207ab54dc3c838a2d73733dc693c4f4f25cbd484b9803d22f5c6d47f9`.
+
+```json
+{"v":1,"kind":"Invoke","connectionId":"c7","epoch":"7","direction":"down","requestId":"r9","target":{"deviceId":"pc-2","applicationId":"worker","instanceId":"i-4"},"service":"execution","methodId":"output","version":1,"deadlineMs":"1800000010000","idempotencyKey":"68b10f0954791f294ed315501d7ee42b6296661af913ed7649c545ecacb6876f","traceId":"t9","grantRef":"g9","payload":"eyJleGVjdXRpb25JZCI6ImU5IiwiY2hhbm5lbCI6IlNURE9VVCIsIm9mZnNldCI6IjAiLCJtYXhCeXRlcyI6M30"}
+```
+
+Use an inline cutoff of 4096 canonical bytes, 2048 tokens and depth 12. The base64url body is ≤5462 ASCII bytes, allowing room within the minimum 8192-byte envelope without a profile query. Above any cutoff use one DocumentRef, always wrapping stdin. The separate HTTPS metadata reader allows depth 24, 524288 tokens, keys ≤128 bytes, individual strings ≤1048576 UTF-8 bytes and total length ≤8388608. Apply narrower domain limits independently, including the execution-api 1 MiB framed specification. Read no more than the declared length plus one byte. No recursive wrappers or decompression. Return LIMIT_EXCEEDED before allocating beyond budget. If a page exceeds the cap, send a nonempty fitting prefix with more=true. A single oversized event must fail the page without advancing its cursor.
+
+### 3. Admission barriers and identity continuity
+
+Choose a fresh 128-bit hex request ID per attempt. Keep the approved mutation's logical operation key across explicit verified retries. Each internal poll or page is a separate read. Derive its host key as the lowercase SHA-256 of framed caller key, operation, previous cursor or revision, and fresh request ID. Mutations preserve original serialized bytes, descriptor and key. A stale descriptor after uncertain delivery requires reconciliation, never a new invocation.
+
+| Barrier | Required control and persistence | Recovery without repeating the effect |
+| --- | --- | --- |
+| Plan | Match every endpoint, mode, workspace and generation. Check live restricted service. Worker commits decision and route. Coordinator validates the returned digest and epoch and commits its route before exposing eligibility. | A denial has no usable binding. If one side is absent, recover the authenticated original decision or allow expiry. |
+| Approval | Host issues consent independently. GrantResolver.approved reads the full record. Target ApprovalPort verifies the same approval with matching subject, target, evidence, policy, expiry and input digest. | Never grant automatically. A changed binding invalidates new admission. |
+| Dispatch | Record the exact target lease epoch and DEV-C01 reservation. Recheck grant and mode before consuming on the authorized worker. | Lost consume response remains uncertain. A new epoch cannot inherit the pending launch. |
+| Execution | The protected execution journal atomically claims ID, approval and capacity. A submit reply is legal only after durable acceptance. | Same verified binding observes the original ID. Crash between launch and process identity recording requires the executor's group and intent proof. |
+| Settlement | Commit snapshot, terminal event and immutable receipt in the target journal together. | Reread authoritative state. No gateway-generated exit fact, no synthesized receipt. |
+| Delivery | Coordinator verifies receipt, commits inbox and route with highest contiguous revision, then sends Ack. Worker journals only those exact covered revisions. | Repeat immutable delivery after Ack loss. Never rerun the command or infer completion from queued delivery. |
+
+Authorization expiry occurs at equality, independently of caller wait, queue, launch, run and stop budgets. Verify read permission again before returning protected bytes. Stale workspace generation returns STALE_WORKSPACE. Different endpoint or unauthorized detail returns ACCESS_DENIED. An epoch change definitely before consumption yields POLICY_CHANGED. Unknown isolation yields ISOLATION_UNAVAILABLE. A timeout after possible delivery returns UNKNOWN pending authoritative reconciliation. Reporting a new ID without first resolving the prior uncertain action needs independent explicit host authorization and cannot be an implicit retry.
+
+### 4. Ledger and commit boundaries
+
+Use separate stores at the worker and coordinator, each partitioned before any lookup. The authoritative worker journal and receiver transfer tables use the execution-api layout. The bridge adds only these host-owned logical projections. No device code stores a duplicate queue of launch intents. IDs use case-sensitive text with binary ordering. Digest columns are 32 raw bytes. Counters and UTC milliseconds are signed 64-bit nonnegative integers. Columns below are required unless marked `?`.
+
+| Projection | Key, fields and index | Transaction and retention |
+| --- | --- | --- |
+| `route_v1` | PK tenant + executionId. Unique tenant + planId. subjectRef, endpoint tuple, workspaceId, generation, specDigest, policyDigest, approvedEpoch, expiresMs, revision, observation, protectedCursor?, receiptId?, receiptRevision, canonicalHash. Index tenant + observation + executionId. | Insert at 1 by CAS against 0. Update current revision plus one only. Freeze binding including approval and generation. Allow only observation, cursor and monotone receipt advances. |
+| `decision_link_v1` | PK tenant + planId. executionId, evidenceDigest, authorizationRefHash, decisionExpiry, revocationVersion, bodyHash. Index expiry. | Host-owned trusted record. Bind eligibility and approval to immutable inputs. Never persist credentials in the route. |
+| `exchange_v1` | PK tenant + objectId. endpoint tuple, subjectRef, purpose, length, sha256, expiresMs, immutableObjectKey, state. Index tenant + expiresMs. | Publish only a complete immutable object under a fresh grant. TTL at most 15 minutes. Exclude stdin entirely from persistent storage. |
+| `delivery_v1` | PK tenant + executionId + revision. Unique tenant + receiptId + revision and tenant + streamId + seq. executionReceiptHash, wireBodyHash, immutableBodyKey, committedMs. | In the coordinator's ReceiptInbox transaction verify route and immutable content, then insert and update route and DEV-C01 watermark together. Never separate receipt commit from cursor update. |
+| `pending_scan_v1` | PK tenant + tokenHash. snapshotRevision, lastExecutionId, expiresMs. | Recovery sweep cursor only. Opaque 32 random bytes, unpadded base64url, 60 s lifetime. On expiry restart the sweep from the beginning with idempotent checks. |
+
+For route canonicalHash use the execution-api framing with domain `execution-device/route/1` and Route fields in declaration order, flattening workspace, framing enums by name and representing the optional cursor by SHA-256 of its token bytes when present. Protect any restorable recipient cursor independently with the host's confidential storage. The target event and snapshot storage retain the execution-api empty-cursor placeholder. Hydrate a fresh scope-bound cursor only on authorized delivery. The target cursor table retains token hashes only.
+
+Lock the current route then delivery stream, current watermark and receipt keys in a stable order. Use one serializable transaction for coordinator verification and Ack eligibility. RouteStore.compareAndSet must participate in that transaction through the host unit of work. A standalone RouteStore with no shared transaction must expose committed receipt state through the same authoritative inbox read model, never acknowledge a split write. Compare immutable fields after any CAS loss. Retry a proven transaction rollback up to three total attempts without repeating a remote call. Ambiguous commit means reread. Crash between target and coordinator commits is normal and leaves an explicit outstanding obligation. No distributed transaction spans the two machines.
+
+On startup validate schema, row hashes, unique indexes and prior high-water marks before accepting new work. recover(limit) takes 1…256 records. Alternate pending route and pending outbox work, sharing one total page budget. A repeated call continues the scan and a simultaneous caller joins the current sweep. Consult journal rows only under the original partition. No PID lookup by remote callers. Preserve unresolved rows, receipt bytes awaiting confirmation and permanent execution identity tombstones. Settled bodies remain at least seven days and beyond any authorized recovery horizon. Rebuild indexes from old version snapshots and verify counts, hashes and fences on migration. Read both schemas before switching writes. After any new effect on the new store a rollback must fence both sides and reconcile forward. A wire-only downgrade is legal solely when both readers preserve every retained identity and digest.
+
+### 5. Stream boundaries and bidirectional cancellation
+
+A handle is an observation plus, only for the original submitter, a live writer capability. One subscriber per returned publisher. Use saturating demand, serialize callbacks and send no attach while demand is zero. With demand, read at most min(64,demand) after the later authorized attachment floor and supplied cursor. Never compare opaque token strings as positions. Use target journal position mapping, reject stale or changed subject, scope, generation or retention epoch. Issue fresh 32-byte random cursor tokens expiring at min(authority expiry, now + 24 h). Empty retained page returns the original cursor and more=false. While demand remains, wake on a verified hint or a 100 ms timer, at most one outstanding page. Completion polling independently follows the 250 ms to 5 s interval.
+
+For each event verify execution ID, event schema 1, expected monotone sequence, immutable ID and authorized payload. A duplicate requires the original ID and matching canonical body ignoring hydrated cursors. Skip only an identical duplicate. On a missing position stop before the gap and request again after the previous accepted cursor. If still unavailable require an authorized snapshot and fresh attach. Never fabricate a missing lifecycle event. Commit the accepted cursor only after successful onNext. A crashing subscriber can therefore see a duplicate on recovery. Recorded terminates that observation once. Cancel or a thrown subscriber callback releases the observer without cancelling work. Invalid demand terminates only that subscription.
+
+Writer admission compares original subject, execution, connection epoch and still-live writer lease. One write at a time. Serialize seq, exact length, digest and cumulative accepted-through offset on the original volatile writer only. Never cache stdin in a dispatch body, ledger, event, metric, crash attachment or durable exchange. Store only its bound descriptor and digest outside the one-shot memory slot. Erase the slot at first read or at 30 s, whichever comes first. An interrupted flush yields INPUT_UNKNOWN and seals the writer. Replay on a fresh connection is prohibited even for identical bytes. EOF waits for a settled write or seals the uncertain writer. Closing a handle, cancelling a future or dropping a WebSocket is not an instruction to stop the remote process.
+
+Use the explicit execution cancel call only. Verify original target and independent cancellation grant. Preserve REGISTERED, RECEIVED, STOPPED, ALREADY_FINISHED and UNKNOWN exactly. Only the restricted executor can prove a physical stop. If the exit won, preserve the original result. A request deadline expiring before verified delivery may end only its waiter. Observers may reconcile using the same logical ID and fresh read authority.
+
+### 6. Receiver-side files, range resumption and receipts
+
+Bind the chosen host transfer adapter to `TransferService.open(TransferStore,Clock,Executor)` on the receiver. Authority applies to the immutable workspace, exact authorized file reference, direction, content digest, version and receiving principal. UPLOAD moves connector → service. DOWNLOAD moves service → connector. Receiving transfer status is authoritative even if intermediate relay staging is complete. Distinguish an unverified relay's buffered bytes from a committed target object.
+
+Compute part count as zero for length zero, otherwise `1 + floor((length−1)/4194304)` with checked 64-bit arithmetic. Bound first by 1099511627776 bytes, then validate the part number before multiplying it. Each expected byte count equals min(4194304, length minus starting offset). At most four concurrent requests, 16 MiB outstanding. For the sample suffix the exact header is `Content-Digest: sha-256=:Hgu9bGhroFC46wP/7txk/cnYCUf86CGrvl1tyNJSxaw=:`. Reject extra algorithms, duplicate digest keys, nonidentity Content-Encoding and inconsistent lengths. Verify constant-time digest equality against the received body. On duplicate compare original bytes too. Keep numeric part indices ordered by their 4-byte unsigned value. Re-read in 65536-byte buffers, verify final length and SHA-256 and perform the receiver's atomic publish CAS at that same revision. A completed commit returns the same BlobRef on replay. Abort cannot remove committed data. Sweep up to 256 expired, uncommitted rows on startup and each minute.
+
+Resume against a stable full-resource strong ETag. Send `Accept-Encoding: identity` with Range and If-Match. At exact authorized length return a local empty stream without an invalid range. Reject negative, past-end or unknown offsets. For a partial response require status 206, the exact expected start, end, object length, validator and body count. If a ranged request receives 200 close and discard the partial append path, then request fresh authority before restarting at byte zero. Reject 3xx, 412 and 416 without appending any body. Recheck authorization at each bounded read. Verify the final object against the manifest before exporting. 401 and 403 deny. 409 requires status lookup, 422 marks INTEGRITY_FAILURE, quota saturation is BUSY only before admission. A connection error during commit yields UNKNOWN until status and manifest agree.
+
+The execution journal retains immutable `execution/receipt/1` binary bytes. The separate wire projection uses the exact declared record order, lowercase hex digests and no private diagnostics. Its SHA-256 is not the hash of the binary framing. Keep both identities linked to the same receipt ID and revision. For the sample target and e9 the complete stream preimage is `0000000470632d3200000006776f726b657200000003692d34000000026539`. Expect stream ID `039d1697e890b3f8fb4158db143fb6dd71e18d846888525164e9de00626a72e4` within the authenticated tenant. For an oversized delivery keep the five-field immutable descriptor in the outbox projection, serve the same record bytes through a newly authorized HTTPS request, and retain payload and descriptor through Ack. An expired DocumentRef cannot substitute for this retention.
+
+Stable body comparison for an authorized duplicate precedes any Ack. The coordinator advances only over consecutive revisions starting at 1. A higher cleanup revision can close an outstanding cleanup obligation but cannot change outcome or execution identity. Out-of-order and gap handling use DEV-C01. Sender confirms each covered existing journal row with `ack(receiptId,revision)` after verifying the stream and highest sent position. A wrong stream or impossible high response leaves all rows pending. Use the execution-api recovery schedule capped at 60 s, retaining original bytes, identity and target provenance during retries.
+
+### 7. Independent transport evidence
+
+Linux x86_64, JDK 27.0.1.1+4-22 with release-25 fixture, Python 3.15.2 HTTPS peer and a temporary certificate scoped to localhost. A JDK HttpClient configured with Redirect.NEVER requested the two-byte suffix of a 4194306-byte fixture using `Range: bytes=4194304-` and `If-Match: "v1"`. The peer asserted those headers and identity content encoding. Observed 206 with `Content-Range: bytes 4194304-4194305/4194306` and exact bytes `bc`, 412 and 416 with no body, 200 with 4194306 bytes and 307 without redirect. A declared length of two with one delivered byte raised IOException. Java SHA-256 matched the independently recomputed whole and suffix values. This confirms platform transport behavior only. No Korda execution, store durability, physical sandbox or native application is claimed.
+
+See [RFC 9110 preconditions](https://www.rfc-editor.org/rfc/rfc9110.html#section-13), [range semantics](https://www.rfc-editor.org/rfc/rfc9110.html#section-14), [RFC 9530 Content-Digest](https://www.rfc-editor.org/rfc/rfc9530.html#section-2), [JDK HTTP client](https://docs.oracle.com/en/java/javase/27/docs/api/java.net.http/java/net/http/HttpClient.html) and [JDK Flow](https://docs.oracle.com/en/java/javase/27/docs/api/java.base/java/util/concurrent/Flow.html). The explicit cutoffs, storage and authorization order here are bridge requirements.

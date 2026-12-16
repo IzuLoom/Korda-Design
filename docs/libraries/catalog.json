@@ -59,12 +59,12 @@
     },
     {
       "id": "execution-device",
-      "revision": 1,
+      "revision": 2,
       "reviewAfter": [
         "device",
         "execution"
       ],
-      "sha256": "7164974986e3533bb2625fa14a1adeb712c3e1eabe42e73687e4a449d0943651"
+      "sha256": "1ecb3c94013882287063cd8ad5b9d23c753c4cfa3e06e6e9e9151b636f4e8394"
     },
     {
       "id": "mcp",
