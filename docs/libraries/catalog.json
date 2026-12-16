@@ -15,9 +15,9 @@
     },
     {
       "id": "workspace",
-      "revision": 1,
+      "revision": 2,
       "reviewAfter": [],
-      "sha256": "a536e0754b1a68741f5fb7339e6912c33e3e81ad0e80c7a99f3949ab164aae8a"
+      "sha256": "2c597da44a565441b5d8e7f6d037fed060a32354b2fed44c7a43c8459c231067"
     },
     {
       "id": "release",

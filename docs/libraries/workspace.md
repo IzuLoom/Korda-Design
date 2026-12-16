@@ -2,7 +2,7 @@
 
 ## workspace
 
-Revision 1, candidate. Package `io.github.izuloom.korda.workspace`. JDK only. Public value types are suitable for adapters. The target service and local resolver run exclusively on the owner. A caller in another filesystem can describe an authorized logical reference but can never use a returned string as permission. No sandbox, process, database or serialization dependency.
+Revision 2, candidate. Package `io.github.izuloom.korda.workspace`. JDK only. Public value types are suitable for adapters. The target service and local resolver run exclusively on the owner. A caller in another filesystem can describe an authorized logical reference but can never use a returned string as permission. No sandbox, process, database or serialization dependency.
 
 ### Public surface
 
@@ -86,3 +86,76 @@ Failure stages use `WorkspaceException` with `ACCESS_DENIED`, `STALE_WORKSPACE`,
 Keep generation, framing, area names, rights, case comparisons and resolution semantics stable. New mandatory rights and unknown journal versions fail closed. Migrations require an offline verified backup, complete reader tests and an atomic state replacement. Native Image initializes clocks, randomness, guards and paths at runtime. No reflection, service scanning, Java serialization or platform-specific startup cache.
 
 Source review only. [JDK 25 SecureDirectoryStream](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/nio/file/SecureDirectoryStream.html) defines relative handle operations. [Files](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/nio/file/Files.html) delegates to the provider. Neither guarantees universal target support. [Windows file naming](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file) motivates portable rejection even when a caller runs on Unix. Real target guards, crash behavior, JVM and Native Image remain product gates.
+
+## Implementation decisions
+
+### One owner per base and one writer per slot
+
+Create an administrative owner and no implicit service process. `LocalWorkspaces.open` validates the base, opens `control/owner.lck` with CREATE, WRITE and NOFOLLOW_LINKS, then calls tryLock once. Retain one dedicated channel. Close it exactly once after all slot actors finish. A null lock or OverlappingFileLockException is BUSY. On failure release all acquired handles in reverse order. Only bootstrap a previously empty host-provisioned private base. An existing nonempty base must have the expected registry and base identity. Missing or altered control data seals the base with STORE_UNAVAILABLE. The control owner must have a different effective security identity or an enforced isolation boundary from the workload.
+
+Use a host lifecycle atom with NEW, RECOVERING, OPEN, CLOSING, CLOSED and SEALED. The first recover caller installs the one recovery future. Rebuild indexes from the committed logs before OPEN. Other callers receive dependent stages. Failed recovery seals the host, fails waiters and requires a new administrative open after repair. A successful second recover observes the original success without invalidating newly acquired leases. A close racing recovery wins against reopening. Mark CLOSING, reject submissions, invalidate and close pins, join outstanding work, release file lock and set CLOSED. Do not run close on a supplied I/O worker.
+
+Under a short host mutex index the stable slot digest to its serial mailbox, lease token to slot, and scoped operation key to (slot, request digest, replay deadline, result). Keep one in-flight future per operation key. Bound to 64 queued operations per slot and 4096 per host. Full mailboxes return BUSY. Serialize each mailbox on the borrowed executor, one operation at a time. Complete user stages after releasing all locks. Reserve keys across slots under the host mutex. Two different workspace IDs using the same scoped operation key conflict, even on separate actors. Never invoke guards under this mutex. A blocking pin method acquires the slot's reentrant I/O lock, rechecks the live token and fence, performs one operation and unlocks. Release enters REVOKING before waiting for the pin count. Wait on a condition that drops the I/O lock and wakes on last pin close, host close or deadline. No mailbox waits for a queued mailbox operation to close a pin.
+
+### Normalization and state transitions
+
+Use UTF-8 decoders configured to REPORT both malformed and unmappable input. Validate scalar sequences before measuring UTF-8 lengths. Require NFC equality using Normalizer, preserve original scalars, use Locale.ROOT only for reserved-stem comparison. Match grants in a trie per area with edges indexed by exact segment. Search root then each segment, replacing the applicable grant whenever a deeper explicit grant exists. A missing right in the deepest grant denies. Sort grants and rights only for canonical bytes. User-supplied list iteration order does not affect digests.
+
+The following is transaction ordering, with every named persistence point a successful complete write and force before the next line.
+
+```text
+acquire(request, call)
+  validate shape, host target, deadline, live authority and permitted grants
+  compute slot, operation key and request digest
+  claim replay key or join the authorized same-digest operation
+  in slot mailbox recheck authority, deadlines and generation high-water mark
+  register slot if new and persist the request bytes
+  force PREPARING with the new watermark and lease token
+  create and anchor job root, then six area roots in declared order
+  after each mkdir persist parent, attest identity and force MAKING with the new prefix
+  recompute mapping digest and recheck policy and all recorded identities
+  force ACTIVE together with acquire replay entry and effective expiry
+  publish indexes, complete all joined observers, then process next mailbox entry
+```
+
+A parent creation failure prior to PREPARING records no lease. A subsequent failure consumes the generation. Retain the idempotency reservation until there is a verified disposition. Complete the affected observers exceptionally with the first actionable code. An ambiguous store write seals the slot before releasing its in-flight marker. No other operation may take that key until recovery. An actor checks in this order after validation and authorization, replay conflict, replay of live success, same-or-lower generation STALE_WORKSPACE, unverified predecessor BUSY, new reservation.
+
+On renew compute the digest of framed `workspace/renew/1`, framed lease ID and signed 64-bit TTL milliseconds. Compute effective expiry as min(now+ttl, session deadline, call deadline) with overflow rejected. Set the monotonic bound from the remaining interval at that instant. On success write the updated lease and replay result in one ACTIVE frame. Old value objects remain immutable. A previous expiration on a stale lease snapshot cannot be used to extend authority. Describe returns the intersection of authorized grants and current lease grants. Reject scope expansion. At every call check the earlier of wall expiry and elapsed monotonic allowance using subtraction. No active clock budget survives restart. The host owning the workload supervises its running process and termination on expiry. Workspace itself fences I/O and reuse.
+
+### Durable format and replay
+
+Store the following under `control/`. Components generated by the owner are lowercase ASCII. Never interpolate a raw identifier. All structures use the WS-A framing rules. Times are signed epoch milliseconds, flags 0 or 1, digests mentioned as raw are 32 bytes, all other digests are framed hex. File headers are the four ASCII bytes KWR1 for the registry and KWS1 for slot files followed by framed base identity and target in declaration order. A slot header additionally ends with its raw slot digest. Registry and slot headers are checked against the host and path before reading any frame.
+
+| Object | Field layout, in order |
+| --- | --- |
+| `registry.log` | Header then one frame per registered slot. Tag 1 with raw slot digest. Reject duplicate registration. Never drop a slot watermark. |
+| `requests/<requestDigest>.bin` | Exact WS-A request bytes. Write to a fresh sibling, force data and metadata, verify digest, atomically install and persist directory before any frame references it. Deduplicate only on exact equality. Reject objects above 2 MiB. |
+| `slots/<slot>.log` | Header then a complete snapshot per transition. Tags 16 PREPARING, 17 MAKING, 18 ACTIVE, 19 REVOKING, 20 CLEANUP_PENDING, 21 RELEASED. Never rely on enum ordinals. |
+| Slot snapshot | Raw request digest, generation high-water mark, framed lease ID, subject, effective expiry, 0/1 explicit quarantine, identity count and framed identities (job then six areas), optional mapping digest with presence flag, signed 64-bit charged bytes, replay count and ordered replay entries. Derive the ref and grants from the verified request. Require matching target, slot and generation. |
+| Replay entry | Raw key digest, raw operation digest, retained-until instant, framed lease ID and original expiry. Key hashes framed domain `workspace/key/1`, subject, target, idempotency key and operation `acquire` or `renew`. Sort by unsigned key digest. Never store the caller's credential or raw replay key. An entry referring to a retired generation can yield only conflict or STALE_WORKSPACE. |
+
+A frame is big-endian u32 body-plus-trailer byte count, i64 sequence, raw prior full-frame SHA-256 (32 zeros for sequence 1), u8 tag, payload, raw SHA-256 from sequence through payload. Full-frame hash includes the u32 length and trailer. Bound the length after the prefix to 1 MiB. Store 1–256 bytes per identity, 0–7 identities in a snapshot and at most 4096 live replay entries per slot. At capacity prune only expired receipts beyond the 24 h replay horizon, otherwise return BUSY before mutation. Reject truncated reads, extra fields, noncanonical keys, integer overflow, impossible tag transitions, sequence gaps, invalid prior hashes and a watermark decrease. Force the file after a complete append. Metadata hashes detect accidental changes. Prevent malicious modification through owner isolation and access control.
+
+Register an empty, forced slot file before writing its registry row, then force the registry. A crash can leave a header-only unregistered file. Verify header, owner and complete absence of frames before adopting it as an empty registration. Any other unregistered file or missing registered slot requires administrative review. Load each last verified complete row and reconstruct replay and lease lookup indexes. Any duplicate operation key across slots blocks admission to the base. Preserve a failed file byte-for-byte for controlled review. No automatic truncation of a damaged tail.
+
+Compact a slot on reaching 16 MiB under exclusive mailbox ownership. Write an equivalent single snapshot with sequence 1 and reset prior hash to a fresh sibling, force, verify round-trip equality and atomic replace in the same directory, then persist the directory. A first frame with tag other than PREPARING is a snapshot checkpoint, validate its required identities and watermark directly. Do not compact the registry. Do not garbage collect request objects online. A separate offline maintenance pass may remove only unreferenced, digest-verified request objects after a verified backup. Reject unknown format headers at open. To migrate, close the owner, copy control and referenced bytes to a fresh protected base, verify every frame and preserve high-water marks and replay deadlines, perform a complete offline conversion on a copy, then select one base at startup. No dual writers. Rollback is safe only before any higher generation has been issued on the new store. Otherwise forward-convert the latest state.
+
+### Target filesystem and crash boundaries
+
+Build the top-level `jobs/<slot>` directory under host control before PREPARING. Under the mutation fence, allocate the generation and area directories individually with private owner-only permissions. Track each identity and persist each new entry's parent. For pinned reads, use directory-relative opens at each hop and NOFOLLOW_LINKS on the leaf. Validate real filesystem entry spelling against the requested scalar sequence and identity. For WRITE, use CREATE_NEW and exclusive ownership. If the platform lacks a secure relative operation, require an external fence that excludes every non-owner writer for the entire operation and revalidate the full chain immediately before and after. If that condition is absent, reject before touching the target. `directory` returns an absolute path valid only under its pin through launch binding. An open path string cannot carry the descriptor guarantee.
+
+| Host adapter obligation | Concrete evidence for HostGuard |
+| --- | --- |
+| Linux x64 | Check device, inode, mount identity and link count under the fence. Require a regular leaf with one hard link. Compare mount IDs even where a bind mount reports the same device. Prefer SecureDirectoryStream and verify directory persistence on the actual filesystem. |
+| macOS arm64 | Check volume and file identity, link count, ownership and actual directory entries. Do not equate canonically equivalent spelling or case-insensitive aliases without a unique proven target. Verify directory and file persistence through the provisioned host adapter, explicitly recording the durability level. |
+| Windows x64 | Check opened-handle volume and file ID, link count and reparse attributes for every ancestor. Require a private DACL, reject junctions, alternate stream syntax and ambiguous short names. Require attested owner exclusivity when secure directory-relative NIO is unavailable. A successful file flush alone is insufficient evidence of directory persistence. |
+
+For each managed write, with the pin and slot locked, compute end=position+remaining using checked addition. Charge max(0,end−previousLogicalHighWater) before I/O. If charge exceeds quota minus charged bytes, fail LIMIT_EXCEEDED with unchanged position and bytes. A partial or failed write retains its full reservation until release, including any hole. Track reservations per opened file identity until final pin close. Reopening an existing file for writing is forbidden. Persist the cumulative charge before the next externally visible lease transition. Recovery never resumes a live lease, so losing a noncommitted quota counter cannot grant another write. Untrusted job writes require independent OS controls.
+
+Revoke admission and force REVOKING before cleanup. Confirm no pin and positive host quiescence. Walk leaf-first using validated identities. Reject crossed mounts, replaced roots, uncertain descendants and unverified links. The host never recursively deletes a tree identified only by name. Force parent after each owned root deletion. Force RELEASED only when the deletion sequence, host proof and absence checks agree. A crash following mkdir before identity registration, an unexplained missing owned root during cleanup or a lost deletion response is ambiguous. Record CLEANUP_PENDING and do not reclaim a successor slot. An explicit quarantine stays pending until audited offline repair. On restart a PREPARING or MAKING prefix permits cleanup only when all observed created roots match the complete recorded prefix and all unrecorded expected roots are absent. A live ACTIVE row is revoked, never restored. A terminal RELEASED row retains the watermark and replay tombstones.
+
+### Reproduced mechanisms and source limits
+
+On Linux x64, ext4, JVM `25.0.5.1+2-jvmci-25.6-b29`, a disposable non-product probe opened a SecureDirectoryStream on a directory containing `ABC`, atomically renamed the directory and recreated the original path containing `XYZ`. Reading relative to the original descriptor returned `ABC`. A normal reopen returned `XYZ`. Directory FileChannel.force(true) returned successfully and a repeated overlapping tryLock in the same VM threw OverlappingFileLockException. This demonstrates descriptor identity and API behavior on that host. It does not establish power-loss durability or a target guard implementation.
+
+Use [FileChannel](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/nio/channels/FileChannel.html), [FileLock](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/nio/channels/FileLock.html), [Linux fsync](https://man7.org/linux/man-pages/man2/fsync.2.html), [Apple filesystem synchronization](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/fsync.2.html) and [Windows FlushFileBuffers](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-flushfilebuffers) for their separate storage guarantees. A host incapable of the persistence contract must refuse this durable owner profile.
