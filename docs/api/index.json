@@ -81,8 +81,8 @@
     },
     {
       "artifact": "execution-api",
-      "revision": 1,
-      "sha256": "bd2f1174dfcf778dcf7a94f0e95058f0f3bc5f791738e88da2adc7b88efac827",
+      "revision": 2,
+      "sha256": "508b2d51f7d7197393e7311e5a9db2e18ec7d8de5c197a0c34a9db0e9d1c4f04",
       "topLevel": [
         "io.github.izuloom.korda.execution.AdmissionPolicy",
         "io.github.izuloom.korda.execution.ApprovalPort",
@@ -103,6 +103,7 @@
         "io.github.izuloom.korda.execution.Cursor",
         "io.github.izuloom.korda.execution.Detail",
         "io.github.izuloom.korda.execution.Direction",
+        "io.github.izuloom.korda.execution.EventPage",
         "io.github.izuloom.korda.execution.EvidenceStore",
         "io.github.izuloom.korda.execution.ExecutionBackend",
         "io.github.izuloom.korda.execution.ExecutionDigests",
@@ -122,6 +123,7 @@
         "io.github.izuloom.korda.execution.HostServices",
         "io.github.izuloom.korda.execution.InputChunk",
         "io.github.izuloom.korda.execution.InputMode",
+        "io.github.izuloom.korda.execution.JournalPage",
         "io.github.izuloom.korda.execution.Observation",
         "io.github.izuloom.korda.execution.Outcome",
         "io.github.izuloom.korda.execution.OutputAvailable",
@@ -135,6 +137,7 @@
         "io.github.izuloom.korda.execution.Problem",
         "io.github.izuloom.korda.execution.ProcessView",
         "io.github.izuloom.korda.execution.Published",
+        "io.github.izuloom.korda.execution.ReceiptAttempt",
         "io.github.izuloom.korda.execution.Reconciliation",
         "io.github.izuloom.korda.execution.Recorded",
         "io.github.izuloom.korda.execution.Recovery",
@@ -154,9 +157,9 @@
         "io.github.izuloom.korda.execution.WorkspaceAccess",
         "io.github.izuloom.korda.execution.WriteAck"
       ],
-      "classCount": 69,
-      "publicMemberCount": 483,
-      "abiSha256": "e084a7a6d9905496932e2f759258c45c1c212f1f564734fb2164a8a374a7da5c"
+      "classCount": 72,
+      "publicMemberCount": 506,
+      "abiSha256": "1965fa831f9404d06fdf722659b95054f3b686735aaab8313dfb1241c5ed4215"
     },
     {
       "artifact": "execution-local",

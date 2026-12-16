@@ -1,6 +1,6 @@
 # execution-api public Java declarations
 
-Candidate API revision 1. Java 25, compiled with JDK 27. Each Java fence is one source unit for an isolated declaration check. Throwing bodies only make signatures compilable. They describe no runtime path. Implement only the public surface specified here and the corresponding behavior in the design contract.
+Candidate API revision 2. Java 25, compiled with JDK 27. Each Java fence is one source unit for an isolated declaration check. Throwing bodies only make signatures compilable. They describe no runtime path. Implement only the public surface specified here and the corresponding behavior in the design contract.
 
 Read the Execution contract's Canonical inputs and authorization, Coordinator and host SPI, Lifecycle and races, and Stream, measurement and file contracts together. No runner, MXC, AI or transport dependency. All fields, arguments and collection elements are required and non-null. Reject nulls with NullPointerException, invalid shape with IllegalArgumentException before I/O. Defensive-copy collections and byte arrays on entry, expose immutable collections and return fresh bytes. Binary equality and hash use contents. Optional absence is explicit. IDs match `[A-Za-z0-9_-]{1,128}` unless a dedicated grammar is given. Use lowercase 64-character SHA-256 hex for digests. UTC instants and durations have whole millisecond precision. Default duration bounds are 1–86400000 ms. No implicit default values.
 
@@ -776,13 +776,55 @@ public record RuntimeRow(ExecutionSnapshot snapshot, ExecutionSpec spec, Approve
                   Optional<String> creationFingerprint) {}
 ```
 
-## ExecutionJournal
+## JournalPage
 
-`reserve` (XA-B/C) atomically enforces both uniqueness constraints, capacity and grant consumption. `load` and `row` (XA-E) return the committed snapshot and privileged row. `claim` (XA-E) renews or acquires by revision, owner and store time. Stale CAS yields empty. `commit` (XA-C/D/E/F) applies one new revision plus contiguous event rows, including terminal outbox, atomically and returns false on CAS loss. `pending` (XA-E) gives nonterminal or unconfirmed-cleanup snapshots by queuedAt then ID. `events` and `cursor` (XA-F) reauthorize and page strictly after a mapped position. `outbox` (XA-F) returns unacknowledged records in commit order. `ack` (XA-F) idempotently records authenticated committed delivery of that exact revision. Page limits 1–256. Recheck fences after any false CAS and never treat store failure as empty.
+XA-E/F/M. A privileged keyset page for exactly one pending-job or due-receipt sweep in the bound runtime partition. Copy 0…limit non-null values in strict increasing immutable ordinal order. A present next is a nonempty unpadded base64url continuation of this same scan. Empty values require absent next. An absent next ends this sweep, even if the last page is full. Never return a next token representing an unexamined row. These are internal store positions distinct from an event Cursor.
 
 ```java
 package io.github.izuloom.korda.execution;
 
+import java.util.List;
+import java.util.Optional;
+
+public record JournalPage<T>(List<T> values, Optional<String> next) {}
+```
+
+## ReceiptAttempt
+
+XA-E/F/M. One durable outbox head. The receipt is immutable, attempts counts prior failed deliveries starting at zero and dueAt is a millisecond instant from the journal clock. Never infer acknowledgement from the counter. Retrying cannot replace the receipt bytes.
+
+```java
+package io.github.izuloom.korda.execution;
+
+import java.time.Instant;
+
+public record ReceiptAttempt(ExecutionReceipt receipt, long attempts, Instant dueAt) {}
+```
+
+## EventPage
+
+XA-F/N. resolved is the nonnegative sequence of the later validated input position. Copy at most limit contiguous events starting at resolved+1. next is the last delivered event cursor, or the token for the resolved position on an empty page, preferring floor on a tie. more means a subsequent retained event exists in this read. complete means the terminal Recorded position has been reached. Empty pages never have more. more and complete cannot both hold. A live tail can have neither flag.
+
+```java
+package io.github.izuloom.korda.execution;
+
+import java.util.List;
+
+public record EventPage(long resolved, List<ExecutionEvent> events, Cursor next, boolean more, boolean complete) {}
+```
+
+## ExecutionJournal
+
+`reserve` (XA-B/C) atomically enforces both uniqueness constraints, capacity and grant consumption. `load` and `row` (XA-E) return the committed snapshot and privileged row. `claim` (XA-E) renews or acquires by revision, owner and store time. Stale CAS yields empty. `commit` (XA-C/D/E/F) applies one new revision plus contiguous event rows, including terminal outbox, atomically and returns false on CAS loss. Recheck fences after any false CAS and never treat store failure as empty.
+
+`pending` and `outbox` (XA-E/F/M) begin with Optional.empty(), capture a finite committed ordinal ceiling and continue strictly beyond the previous key. The first selects nonterminal or unconfirmed-cleanup snapshots by reservation ordinal. The second selects due unacknowledged stream heads by receipt insertion ordinal. Continue even past locked jobs and failed deliveries. `defer` (XA-F/M) compares the exact unacknowledged receipt revision and prior nonnegative failure count, increments it and records store time plus the supplied 1000…60000 whole milliseconds atomically. Return false for a stale count or already acknowledged row. `ack` (XA-F/M) idempotently records authenticated committed delivery of the exact revision, including a delayed valid acknowledgement of a deferred attempt. An unknown identity is an error.
+
+`events` (XA-F/N) validates both positions under current authority at the target and reads after their resolved maximum in one consistent event view. `cursor` mints a scoped opaque position for a retained sequence. Page limits are 1…256. Routing a continuation to another partition or scan fails before returning data. An invalid event token fails even if the other position is newer.
+
+```java
+package io.github.izuloom.korda.execution;
+
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -791,9 +833,10 @@ public interface ExecutionJournal {
     public Reservation reserve(ExecutionSpec spec, ApprovedPlan plan, CallContext ctx);
     public ExecutionSnapshot load(ExecutionId id);
     public boolean commit(long expectedRevision, RuntimeRow next, List<ExecutionEvent> events);
-    public List<ExecutionSnapshot> pending(int limit);
-    public List<ExecutionEvent> events(ExecutionId id, Cursor after, int limit, CallContext ctx);
-    public List<ExecutionReceipt> outbox(int limit);
+    public JournalPage<ExecutionSnapshot> pending(Optional<String> continuation, int limit);
+    public EventPage events(ExecutionId id, Cursor floor, Cursor after, int limit, CallContext ctx);
+    public JournalPage<ReceiptAttempt> outbox(Optional<String> continuation, int limit);
+    public boolean defer(String receiptId, long revision, long expectedAttempts, Duration delay);
     public void ack(String receiptId, long revision);
     public RuntimeRow row(ExecutionId id);
     public Optional<RuntimeRow> claim(ExecutionId id, long expectedRevision, String owner, Instant until);
