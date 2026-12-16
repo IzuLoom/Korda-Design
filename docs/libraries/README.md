@@ -39,3 +39,4 @@ The [Plan handoff](https://github.com/IzuLoom/Korda-Plan/blob/docs/headless-libr
 - [ADK orchestration and Google Cloud adapter](adk.md)
 - [SEARCH-01 · Versioned search over authorized chunks](search.md)
 - [Execution from approval to durable receipt](execution.md)
+- [Single-job execution on a host without Docker](ci.md)
