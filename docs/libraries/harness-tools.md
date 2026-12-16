@@ -1,6 +1,6 @@
 # Agent tool bridges and Spring assembly
 
-HBT-01 · revision 1 · candidate. These three independent artifacts project existing public APIs into host-owned compositions. Each bridge works from the JDK-only harness API without loading the Google runtime, including in Native Image. The Boot assembly uses the Google runtime directly and carries the ai-jvm profile. None grants authority, manages devices, owns a public web route or introduces a new model provider.
+HBT-01 · revision 2 · candidate. These three independent artifacts project existing public APIs into host-owned compositions. Each bridge works from the JDK-only harness API without loading the Google runtime, including in Native Image. The Boot assembly uses the Google runtime directly and carries the ai-jvm profile. None grants authority, manages devices, owns a public web route or introduces a new model provider.
 
 | Orchestration | Tool placement | Required binding |
 |---|---|---|
@@ -45,7 +45,8 @@ Package `io.github.izuloom.korda.harness.execution`. Public dependencies harness
 ```java
 final class ExecutionTools {
     static <I> ExecutionBinding<I> bind(ExecutionService service, ApprovalPort approvals,
-                                       ExecutionTemplate<I> template, GrantMapper grants);
+                                       ExecutionTemplate<I> template, GrantMapper grants,
+                                       PreparationStore store);
 }
 interface ExecutionTemplate<I> {
     ExecutionSpec materialize(ToolCall<I> call, ExecutionId id, WorkspaceRef workspace);
@@ -56,6 +57,7 @@ interface GrantMapper {
         String effectKey, Instant deadline);
 }
 interface ExecutionBinding<I> {
+    RegisteredTool<I,ExecutionReceipt> registration(ToolDefinition<I,ExecutionReceipt> definition);
     S<PreparedExecution> prepare(ToolCall<I> call, WorkspaceRef workspace,
                                  CallContext caller);
     ToolHandler<I,ExecutionReceipt> handler(PreparedExecution prepared);
@@ -66,7 +68,7 @@ record PreparedExecution(ExecutionId id, PlanDecision plan, String toolCallId,
 ```
 
 1. A trusted host selects a static ExecutionTemplate by authorized definition version, maps explicit typed input to approved tool, argv, files and resource ceilings, then calls prepare before approval. Never interpolate generated text into an implicit shell, construct a host path from model output or permit a caller to choose an arbitrary executable. Reject unrecognized fields, link escapes, missing digest, unsupported capabilities and non-SANDBOX_REQUIRED requests. Use CLOSED stdin unless a separately qualified handler explicitly owns streaming input.
-2. Preallocate execution ID and effect key in the tool ledger once, before plan I/O. Both are distinct random 128-bit values encoded as unpadded base64url. Bind them to the exact target application/device/instance, workspace ID and generation, immutable tool call and input digest. On re-observation retrieve the same values. GrantMapper intersects trusted scopes, never adds permissions and preserves trace and earliest deadline. Call `service.plan(spec,ctx)`. Reject any denial. Bind planId, specDigest, workspace, policyDigest, evidenceDigest and expiresAt in the approval view and persist PreparedExecution. The host tool registry uses a per-call dispatcher to obtain the bound handler after preparation.
+2. Reserve the effect key in the run tool ledger and its distinct execution ID in PreparationStore once, before plan I/O. Both are distinct random 128-bit values encoded as unpadded base64url. Bind them to the exact target application/device/instance, workspace ID and generation, immutable tool call and input digest. On re-observation retrieve the same values. GrantMapper intersects trusted scopes, never adds permissions and preserves trace and earliest deadline. Call `service.plan(spec,ctx)`. Reject any denial. Bind planId, specDigest, workspace, policyDigest, evidenceDigest and expiresAt in the approval view and persist PreparedExecution. The host tool registry uses a per-call dispatcher to obtain the bound handler after preparation.
 3. A host-validated handle to the original scoped caller and fresh grant is retained in the dispatcher, never exposed in the model request. Recheck the stored binding and plan expiry on dispatch. Reserve the effect once using the trusted tool intent. The host's ApprovalPort verifies the same committed grant and issues an ApprovedPlan for that exact plan. This step cannot consume a different grant or synthesize approval. Compare all fingerprints and generation before `service.submit(approved,ctx)`. Authoritative denial terminates without launch. Changed policy or expiry requires a new plan and decision. A lost submit response requires inspection or reconciliation using the original ID.
 4. On ExecutionHandle, subscribe to events with bounded demand and project offsets to OutputAvailable. Output bytes require separate scoped reads. Never log stdout or stderr implicitly. Translate ArtifactManifest.blob into the artifact value by algorithm, digest and length under independent transfer permission. Verify origin, user grant, expiry, length and hash before exposure. Do not count tool output bytes as model usage. Keep receipt ID, revision, policy, evidence and target references. Require matching ExecutionId, specDigest and WorkspaceRef. Only SUCCEEDED with acceptable cleanup can yield an unqualified success. FAILED, TIMED_OUT and CANCELLED preserve the actual receipt. CLEANUP_PENDING keeps its outstanding reference until reconciliation.
 5. On cancellation call `service.cancel(id,CancelRequest(reason,grace),ctx)` once. REGISTERED or RECEIVED is pending. STOPPED or ALREADY_FINISHED still requires inspection of the receipt. UNKNOWN is unresolved. Use `inspect`, `attach` or `reconcile` with fresh authorization. Never resubmit on a callback, reconnect or approval replay. Restrict receipt serialization to a safe projection for the model. Durable host records may retain the full receipt under their own policy.
@@ -86,3 +88,7 @@ Register `HarnessAutoConfiguration` through `META-INF/spring/org.springframework
 | run-timeout, drain-timeout, output-bytes | 300s, 30s, 1048576 | Positive durations and byte count. Running callbacks inherit the earliest deadline. |
 
 Require one resolved identity, policy service and agent configuration. A missing or ambiguous mandatory bean fails startup before dispatch. An empty tool registry is the only default. Custom host-provided SPI instances stay borrowed. A managed lifecycle transitions to ready only on successful start, refuses new runs during shutdown, drains once and reports pending IDs. Optional health and metrics expose readiness, bounded capability classifications, duration distributions and counts only. Exclude user, session, prompt, credentials, filenames and model payloads from all tags. No web endpoint is activated by this starter.
+
+### Fixed invocation bridge
+
+Register the execution binding by calling `registry.register(binding.registration(definition))` on the trusted host registry before startup. Use the same durable PreparationStore instance on restart. The preflight stage returns a ToolProposal, the handler receives the protected prepared row only after approval and the reconciliation path is read-only. Exact public declarations, storage CAS and restart obligations are in the [execution tool catalog](../api/harness-execution.md).

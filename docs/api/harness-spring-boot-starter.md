@@ -1,6 +1,6 @@
 # harness-spring-boot-starter · public declarations
 
-HBT-01 and ADK-01 revision 1. The Boot 4.2.0 application selects this artifact. Only the auto-configuration entry point and immutable configuration properties are public. The declaration probe checks Java linkage. Verify the mandatory metadata separately with the real Boot condition and lifecycle suites.
+HBT-01 and ADK-01 revision 2. Declaration revision 1. The Boot 4.2.0 application selects this artifact. Only the auto-configuration entry point and immutable configuration properties are public. The declaration probe checks Java linkage. Verify the mandatory metadata separately with the real Boot condition and lifecycle suites.
 
 This catalog fixes the Java surface. Every fenced declaration is a separate compilation unit. Placeholder method bodies are solely for signature compilation. No SDK, consumer or runtime behavior is delivered here. All public record constructors, accessors, enum constants and interface operations are included in the section’s acceptance mapping. Each handwritten declaration must document its purpose, validation, concurrency, failure and ownership at the declaration site.
 

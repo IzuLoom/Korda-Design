@@ -1,6 +1,6 @@
 # Skills and agent runtime contracts
 
-HNS-01 · revision 1 · candidate · API and operational semantics. No product or model execution is claimed. All design defaults are ceilings a host can lower. The separately specified usage contract is normative for the API. Model execution belongs solely to the ADK adapter.
+HNS-01 · revision 2 · candidate · API and operational semantics. No product or model execution is claimed. All design defaults are ceilings a host can lower. The separately specified usage contract is normative for the API. Model execution belongs solely to the ADK adapter.
 
 ## skills
 
@@ -128,3 +128,7 @@ RunEvent is a sealed family with schemaVersion=1, streamId=runId, seq, eventId, 
 Read strictly after the exclusive cursor, bound to scope, run, grant revision and last sequence. Register notifications before taking a durable high-water mark, read through that mark, then refill from storage. Notifications are hints. Deduplicate by event ID, demand-control via Flow and cap each subscription at 256 queued references. Nonpositive demand terminates with IllegalArgumentException. Slow readers resume from durable sequence. On expired retention emit StreamGap with available range when demanded, complete and require a fresh snapshot plus its cursor. Revocation terminates with DENIED. A subscriber cancellation, reconnect or comparison must perform zero new model or tool requests. Schema extensions are additive within v1. Unsupported critical kinds stop processing and require compatible snapshot recovery.
 
 Acceptance requires adversarial catalog cases, deterministic write races, crash boundaries, truthful recovery, bounded streams, data revocation and independent JVM/native consumers. No production storage, billing, host UI, credentials, tool scripts or authorization policy is shipped by these coordinates.
+
+### Trusted registration
+
+Use the typed [host registration contract](../api/harness-api.md) for all effecting or gated calls. Freeze the injected host registry before any App construction. Registry resolution is an authorized host operation. The public-facing Harness facade cannot retrieve or replace a handler. Propagate the preflight proposal digest through the approval, immutable call, outbox and receipt. Never invoke tool code while holding the registry or approval transaction lock.

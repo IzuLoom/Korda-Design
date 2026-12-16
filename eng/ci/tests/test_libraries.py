@@ -19,7 +19,7 @@ class Libraries(unittest.TestCase):
         area = tempfile.TemporaryDirectory()
         self.addCleanup(area.cleanup)
         self.base = Path(area.name).resolve()
-        for path in ("eng/ci", lib.AREA, "schemas", "ledger/libraries"):
+        for path in ("eng/ci", lib.AREA, "docs/api", "schemas", "ledger/libraries"):
             if (ROOT / path).is_dir():
                 shutil.copytree(ROOT / path, self.base / path, ignore=shutil.ignore_patterns("__pycache__"))
         self.index = self.base / lib.AREA / (lib.KIND + ".json")
@@ -94,3 +94,17 @@ class Libraries(unittest.TestCase):
             lib.strict_samples('```json\n{"x":1,"x":2}\n```', "fixture")
         with self.assertRaises(ValueError):
             lib.strict_samples("| a | b |\n| - | - |\n| one | two | three |", "fixture")
+
+    def test_public_signature_and_manifest_must_agree(self):
+        page = self.base / "docs/api/workspace.md"
+        page.write_text(page.read_text().replace("TargetRef", "DifferentTarget"))
+        with self.assertRaisesRegex(ValueError, "stale signature"):
+            lib.validate(self.base)
+
+    def test_complete_api_coverage(self):
+        manifest = self.base / "docs/api/index.json"
+        value = json.loads(manifest.read_text())
+        value["artifacts"].pop()
+        manifest.write_text(json.dumps(value))
+        self.data["apiIndexSha256"] = lib.digest(manifest.read_bytes())
+        self.reject()

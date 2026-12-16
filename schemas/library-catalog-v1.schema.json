@@ -9,7 +9,8 @@
     "group",
     "existing",
     "contracts",
-    "artifacts"
+    "artifacts",
+    "apiIndexSha256"
   ],
   "properties": {
     "schema": {
@@ -138,6 +139,10 @@
       },
       "minItems": 1,
       "uniqueItems": true
+    },
+    "apiIndexSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
     }
   }
 }

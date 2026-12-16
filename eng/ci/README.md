@@ -175,7 +175,8 @@ renames and multi-input check deduplication must fail/select exactly as specifie
 
 ## H1 library checks
 
-`docs/libraries/*` and `schemas/library-catalog-v1.schema.json` select `library-catalog` once.
+`docs/libraries/*`, `docs/api/*`, `schemas/library-api-v1.schema.json` and `schemas/library-catalog-v1.schema.json` select `library-catalog` once.
+The [declaration probe](../../docs/api/README.md) separately verifies Java types and ABI fingerprints with the pinned compiler.
 The root overview and historical prose retain their existing classification.
 Changes to the validator, registry or self-tests run all checks.
 Run `python3 eng/ci/libraries.py` for this batch or `python3 eng/ci/run.py --all`

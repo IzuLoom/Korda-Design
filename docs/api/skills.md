@@ -1,6 +1,6 @@
 # skills · public declarations
 
-HNS-01 revision 1. Java 25 floor. A host-supplied immutable source and trust policy suffice. No AI or process API is referenced.
+HNS-01 revision 2. Declaration revision 1. Java 25 floor. A host-supplied immutable source and trust policy suffice. No AI or process API is referenced.
 
 This catalog fixes the Java surface. Every fenced declaration is a separate compilation unit. Placeholder method bodies are solely for signature compilation. No SDK, consumer or runtime behavior is delivered here. All public record constructors, accessors, enum constants and interface operations are included in the section’s acceptance mapping. Each handwritten declaration must document its purpose, validation, concurrency, failure and ownership at the declaration site.
 

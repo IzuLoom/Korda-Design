@@ -127,7 +127,8 @@ REGISTRATIONS += reference_registrations(Path(__file__).resolve().parents[2])
 CHECKS["library-catalog"] = Check(("python3", "eng/ci/libraries.py"), ("jsonschema==4.23.0",))
 TYPES["library-catalog"] = DocumentType(("library-catalog",))
 REGISTRATIONS += (
-    Registration(("docs/libraries/*", "schemas/library-catalog-v1.schema.json"),
+    Registration(("docs/libraries/*", "schemas/library-catalog-v1.schema.json",
+                  "docs/api/*", "schemas/library-api-v1.schema.json"),
                  ("library-catalog",)),
 )
 _ci = TYPES["ci-tooling"]

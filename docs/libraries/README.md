@@ -1,5 +1,7 @@
 # Independently consumable Java libraries
 
+[Public Java signatures](../api/README.md) · 34 artifacts, 574 public top-level types and the checkable ABI inventory.
+
 Revision 1 · Candidate contracts · Headless batch H1 · 2026-12-16
 
 A command-line program must be able to acquire a scoped workspace, run a bounded job, verify its receipt and export one digest-checked object. A second consumer can invoke that path over a device connection. Neither consumer requires a model. The smallest MCP server has no execution provider. The agent assembly is an additional client of published APIs. CI jobs must not depend on Docker. No UI, product service, tenant database, billing, account system or product implementation belongs in this batch.

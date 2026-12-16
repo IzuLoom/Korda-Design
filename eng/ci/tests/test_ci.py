@@ -23,6 +23,8 @@ class DocumentCI(unittest.TestCase):
         self.root.mkdir()
         shutil.copytree(SOURCE / "schemas", self.root / "schemas")
         shutil.copytree(SOURCE / "docs/libraries", self.root / "docs/libraries")
+        shutil.copytree(SOURCE / "docs/api", self.root / "docs/api")
+        self.write("eng/ci/declarations.py", (SOURCE / "eng/ci/declarations.py").read_text())
         self.write("eng/ci/libraries.py", (SOURCE / "eng/ci/libraries.py").read_text())
         for name in ("run.py", "checks.py", "registry.py", "coverage.py", "requirements.txt"):
             self.write("eng/ci/" + name, (SOURCE / "eng/ci" / name).read_text())

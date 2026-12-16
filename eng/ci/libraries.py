@@ -9,6 +9,8 @@ import re
 
 from jsonschema import Draft202012Validator
 
+from declarations import units
+
 ROOT = Path(__file__).resolve().parents[2]
 AREA = Path("docs/libraries")
 KIND = "catalog"
@@ -127,6 +129,37 @@ def check_docs(root, expected):
     return result
 
 
+def check_signatures(root, data, nodes):
+    area = Path("docs/api")
+    blob = read(root, area / "index.json")
+    require(digest(blob) == data["apiIndexSha256"], "stale API manifest")
+    api = json.loads(blob, object_pairs_hook=unique)
+    schema = json.loads(read(root, "schemas/library-api-v1.schema.json"))
+    Draft202012Validator.check_schema(schema)
+    Draft202012Validator(schema).validate(api)
+    ids = {row["artifact"] for row in api["artifacts"]}
+    require(len(ids) == len(api["artifacts"]) and ids == set(nodes) - {"bom"}, "API scope drift")
+    paths = {p.name for p in (root / area).iterdir()}
+    wanted = {"index.json", "README.md"} | {k + ".md" for k in ids}
+    require(paths == wanted, f"unexpected API files: {paths ^ wanted}")
+    guide = read(root, area / "README.md").decode()
+    strict_samples(guide, "API guide")
+    packages = {}
+    for record in api["artifacts"]:
+        key = record["artifact"]
+        path = area / (key + ".md")
+        body = read(root, path)
+        require(f"]({key}.md)" in guide, f"missing API index link for {key}")
+        require(digest(body) == record["sha256"], f"{key}: stale signature digest")
+        strict_samples(body.decode(), key)
+        names = sorted(units(root / path))
+        require(names == record["topLevel"], f"{key}: type inventory drift")
+        require(record["classCount"] >= len(names), f"{key}: missing class coverage")
+        for name in names:
+            package = name.rsplit(".", 1)[0]
+            require(packages.setdefault(package, key) == key, f"split package {package}")
+
+
 def validate(root=ROOT):
     data = json.loads(read(root, AREA / (KIND + ".json")), object_pairs_hook=unique)
     schema = json.loads(read(root, "schemas/library-" + KIND + "-v1.schema.json"))
@@ -151,6 +184,7 @@ def validate(root=ROOT):
             seen.add(key)
     require(seen == set(units), "unbound contract")
     waves({k: v["public"] + v["acceptAlso"] for k, v in nodes.items()}, external)
+    check_signatures(root, data, nodes)
     return data
 
 
