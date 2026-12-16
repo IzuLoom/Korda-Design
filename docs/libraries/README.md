@@ -24,3 +24,7 @@ The existing input is [MXC 0.2.0](https://repo.maven.apache.org/maven2/io/github
 Use the repository wrapper and a Java 27 development toolchain. Preserve Java 25 consumer compatibility unless a contract specifies a lower floor. Make GraalVM Native Image a release gate for each eligible API and implementation through a separately compiled external consumer. JVM startup caches do not satisfy that gate. Host plugins are exercised by the real host and their output by a native consumer. Only an assembly requiring an AI runtime without official end-to-end native support can stay JVM-only. Keep the independent APIs and adapters native-testable.
 
 The [Plan handoff](https://github.com/IzuLoom/Korda-Plan/blob/docs/headless-libraries/ledger/libraries/handoff.md) tracks delivery. Its immutable Design input governs implementation after integration.
+
+## Packets
+
+- [Workspace leases and content references](workspace.md)
