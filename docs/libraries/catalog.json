@@ -21,9 +21,9 @@
     },
     {
       "id": "release",
-      "revision": 1,
+      "revision": 2,
       "reviewAfter": [],
-      "sha256": "1c16148bc4fb35956d4f84f4c595e9dc92faff716891abc7d497d970ffd5ec2c"
+      "sha256": "288b20386c89679ac0d3fe9c47e97e25055c788dfbc44897894193284b058a0f"
     },
     {
       "id": "sandbox",
