@@ -1,6 +1,6 @@
 # harness-api · public declarations
 
-HNS-01 and USG-01 revision 1. This JDK-only publication owns every type below, including its usage subpackage. No Google, skill-reader, execution, MCP, database or Spring classes cross this boundary.
+HNS-01 revision 2, USG-01 revision 1. Declaration revision 1. This JDK-only publication owns every type below, including its usage subpackage. No Google, skill-reader, execution, MCP, database or Spring classes cross this boundary.
 
 This catalog fixes the Java surface. Every fenced declaration is a separate compilation unit. Placeholder method bodies are solely for signature compilation. No SDK, consumer or runtime behavior is delivered here. All public record constructors, accessors, enum constants and interface operations are included in the section’s acceptance mapping. Each handwritten declaration must document its purpose, validation, concurrency, failure and ownership at the declaration site.
 

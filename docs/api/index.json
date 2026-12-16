@@ -411,7 +411,7 @@
     {
       "artifact": "harness-api",
       "revision": 1,
-      "sha256": "3a1b10189ba93183521bf3893be643e4346814bf82a3f723c6c07aaa1f3d5d75",
+      "sha256": "493854be09c6d7c000aae5a006ce0f4dd56aa01933d59c0666eed5424d274781",
       "topLevel": [
         "io.github.izuloom.korda.harness.ApprovalDecision",
         "io.github.izuloom.korda.harness.ApprovalId",
@@ -601,7 +601,7 @@
     {
       "artifact": "harness-adk",
       "revision": 1,
-      "sha256": "18c7fff63cf7cfb6e9e4ffaab7cc2916d56d4bffbe8502f1b4446687abd3057b",
+      "sha256": "8e72dda0a105f55cf36472373020fb7ae90bb64336e8701bcc61fe4324310f82",
       "topLevel": [
         "io.github.izuloom.korda.harness.adk.AccessGrant",
         "io.github.izuloom.korda.harness.adk.Action",
@@ -632,7 +632,7 @@
     {
       "artifact": "harness-mcp",
       "revision": 1,
-      "sha256": "c5b7e6e7ebd08061041c69a114b743cb3bb430731688a221752d6d975920a1ea",
+      "sha256": "49c60caa70ba0cd61ab23c78aa50d1de14c2226a8a0d970cfc6e0acf82110c50",
       "topLevel": [
         "io.github.izuloom.korda.harness.mcp.McpBinding",
         "io.github.izuloom.korda.harness.mcp.McpGrantGate",

@@ -1,6 +1,6 @@
 # harness-mcp · public declarations
 
-HBT-01 and MCP-01 revision 1. The adapter binds a scope-limited catalog to a JDK-only harness handler. Inputs are the public harness-api, mcp-client and mcp-core. The protocol server appears only in separate acceptance. Exclude the ADK and Google SDKs from this artifact.
+HBT-01 revision 2, MCP-01 revision 1. Declaration revision 1. The adapter binds a scope-limited catalog to a JDK-only harness handler. Inputs are the public harness-api, mcp-client and mcp-core. The protocol server appears only in separate acceptance. Exclude the ADK and Google SDKs from this artifact.
 
 This catalog fixes the Java surface. Every fenced declaration is a separate compilation unit. Placeholder method bodies are solely for signature compilation. No SDK, consumer or runtime behavior is delivered here. All public record constructors, accessors, enum constants and interface operations are included in the section’s acceptance mapping. Each handwritten declaration must document its purpose, validation, concurrency, failure and ownership at the declaration site.
 

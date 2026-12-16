@@ -1,6 +1,6 @@
 # harness-adk · public declarations
 
-ADK-01, HNS-01 and USG-01 revision 1. This is the Google Cloud implementation of Harness. The public surface uses only the declared Korda API and skill-reader types plus JDK classes. All com.google.adk, Google Gen AI, authentication library and reactive classes remain behind the implementation boundary.
+ADK-01 and HNS-01 revision 2, USG-01 revision 1. Declaration revision 1. This is the Google Cloud implementation of Harness. The public surface uses only the declared Korda API and skill-reader types plus JDK classes. All com.google.adk, Google Gen AI, authentication library and reactive classes remain behind the implementation boundary.
 
 This catalog fixes the Java surface. Every fenced declaration is a separate compilation unit. Placeholder method bodies are solely for signature compilation. No SDK, consumer or runtime behavior is delivered here. All public record constructors, accessors, enum constants and interface operations are included in the section’s acceptance mapping. Each handwritten declaration must document its purpose, validation, concurrency, failure and ownership at the declaration site.
 
