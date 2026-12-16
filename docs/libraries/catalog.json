@@ -23,7 +23,7 @@
       "id": "release",
       "revision": 3,
       "reviewAfter": [],
-      "sha256": "9993b4c40e2063a168c61888c8ad7197451487edf337988d699900ce033485fb"
+      "sha256": "cb01601fc4a8d08fa5d2e17c018606d797fdd49e161909b5a266a0bf46fb4e1c"
     },
     {
       "id": "sandbox",
@@ -80,7 +80,7 @@
         "device",
         "execution"
       ],
-      "sha256": "a0e148b18507bb76dc4f8195809dd8ec906ffd3e96a1de2d2a0c86f621fad1ef"
+      "sha256": "058eeb10f9ff69c3a26fe0a6aa6703bb6664533172cb6c5e1fadf584c5fea223"
     },
     {
       "id": "harness",

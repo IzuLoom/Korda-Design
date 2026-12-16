@@ -287,6 +287,8 @@ Observed on 2026-12-16, GNU/Linux x64, JDK 27.0.1.1+4-22. Probes used disposable
 
 ## Rehearsal decisions
 
+A plugin bootstrap proof ends at the simulated publication boundary. Before staging, TestKit uses a disposable marker and implementation with the public core as the only Korda prerequisite. The real Jupiter consumer is a different build. Only that external build can consume the published adapter with the two sealed plugin publications. Its integration and native readers share immutable candidate bytes, never a producer task or its writable home. The adapter itself qualifies against the public core without the plugin.
+
 ### Core from an empty consumer
 
 The previous brief was ambiguous at three calls. A runner could not obtain its measured environment or output root, the XML and JMH implementations had no callable public factory, and the JUnit convenience method discarded its launch plan. Use the revised [core](../api/release-verification.md#host-inputs-for-a-real-worker-and-report-readers) and [Jupiter](../api/release-verification-junit.md) signatures. There is no path inference from thread state, classpath or system properties in the core.
