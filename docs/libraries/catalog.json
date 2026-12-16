@@ -124,11 +124,11 @@
     },
     {
       "id": "search",
-      "revision": 2,
+      "revision": 3,
       "reviewAfter": [
         "documents"
       ],
-      "sha256": "4213fbe7f9b58bd63bea01f244729a43c41b3d8dea3a21a628b1dbfe87d6561f"
+      "sha256": "33f7563a754be803380056f13fe2f05d1e5e61626aef615a662d6abd17a2fa9f"
     },
     {
       "id": "qualification",
