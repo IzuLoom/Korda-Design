@@ -1,6 +1,6 @@
 # harness-api · public declarations
 
-HNS-01 revision 3, USG-01 revision 2. Declaration revision 2. This JDK-only publication owns every type below, including its usage subpackage. No Google, skill-reader, execution, MCP, database or Spring classes cross this boundary.
+HNS-01 revision 4, USG-01 revision 3. Declaration revision 3. This JDK-only publication owns every type below, including its usage subpackage. No Google, skill-reader, execution, MCP, database or Spring classes cross this boundary.
 
 This catalog fixes the Java surface. Every fenced declaration is a separate compilation unit. Placeholder method bodies are solely for signature compilation. No SDK, consumer or runtime behavior is delivered here. All public record constructors, accessors, enum constants and interface operations are included in the section’s acceptance mapping. Each handwritten declaration must document its purpose, validation, concurrency, failure and ownership at the declaration site.
 
@@ -234,7 +234,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
 
-public record RunRequest(SessionId sessionId, BranchId branchId, Head expectedHead, MessageId inputMessageId, String agentVersion, ModelSelection modelSelection, ContextPolicy contextPolicy, Set<ToolKey> allowedTools, Optional<ToolTarget> toolTarget, Optional<WorkspaceBinding> workspace, RunLimits limits, Instant deadline) {}
+public record RunRequest(SessionId sessionId, BranchId branchId, Head expectedHead, MessageId inputMessageId, String agentVersion, ModelSelection modelSelection, ContextPolicy contextPolicy, Set<ToolKey> allowedTools, Optional<ToolTarget> toolTarget, Optional<WorkspaceBinding> workspace, RunLimits limits, Instant deadline, Optional<SnapshotId> contextId) {}
 ```
 
 ```java
@@ -669,6 +669,7 @@ import java.util.concurrent.CompletionStage;
 
 public interface Memories {
     CompletionStage<Memory> put(MemoryDraft draft, CallContext caller);
+    CompletionStage<Memory> get(MemoryId id, CallContext caller);
     CompletionStage<Page<Memory>> find(MemoryQuery query, CallContext caller);
     CompletionStage<Page<Memory>> list(MemoryScope scope, Cursor cursor, CallContext caller);
     CompletionStage<Memory> correct(MemoryEdit edit, CallContext caller);
@@ -753,7 +754,7 @@ package io.github.izuloom.korda.harness;
 import java.util.concurrent.CompletionStage;
 
 public interface Retriever {
-    CompletionStage<RetrievalPage> search(QuerySpec query, CallContext caller);
+    CompletionStage<RetrievalPage> search(QuerySpec query, Cursor after, CallContext caller);
 }
 ```
 
@@ -766,7 +767,8 @@ import java.util.concurrent.CompletionStage;
 public interface Retrieval {
     CompletionStage<RetrievalPlan> plan(QuerySpec query, CallContext caller);
     CompletionStage<RetrievalPage> retrieve(RetrievalPlan plan, CallContext caller);
-    CompletionStage<RetrievalPage> merge(List<RetrievalPage> pages, CallContext caller);
+    CompletionStage<RetrievalPage> next(RetrievalPlan plan, Cursor after, CallContext caller);
+    CompletionStage<RetrievalPage> merge(RetrievalPlan plan, java.util.Map<String,RetrievalPage> streams, CallContext caller);
     CompletionStage<RetrievalPage> rerank(RetrievalPage page, RankingPolicy policy, CallContext caller);
     CompletionStage<Citation> cite(Hit hit, CallContext caller);
 }
@@ -804,6 +806,7 @@ import java.util.concurrent.CompletionStage;
 public interface Skills {
     CompletionStage<Page<SkillSummary>> list(Cursor cursor, CallContext caller);
     CompletionStage<SkillBinding> activate(SkillSelection selection, CallContext caller);
+    CompletionStage<String> instructions(SkillSelection selection, CallContext caller);
     CompletionStage<Long> disable(SkillSelection selection, CallContext caller);
 }
 ```
@@ -1161,8 +1164,11 @@ public interface RunStore {
     CompletionStage<Commit> transact(StoreScope scope, Mutation mutation);
     CompletionStage<Snapshot> snapshot(StoreScope scope, Selector selector);
     CompletionStage<Page<RunEvent>> readAfter(StoreScope scope, RunId stream, long seq, int limit);
+    CompletionStage<java.util.Optional<Commit>> proof(StoreScope scope, String mutationId);
     CompletionStage<Lease> claim(StoreScope scope, RunId run, String owner, long expectedEpoch);
     CompletionStage<Lease> renew(StoreScope scope, Lease lease);
+    CompletionStage<java.util.Optional<Lease>> currentLease(StoreScope scope, RunId run);
+    CompletionStage<Page<StoreScope>> partitions(String app, Cursor after, int limit);
     CompletionStage<Void> flush(StoreScope scope, long through);
     int schemaVersion();
     Durability durability();
@@ -1774,3 +1780,101 @@ public final class UsageLedgers {
     public static UsageLedger open(String partition, UsageStore store, UsageAccess access, Clock clock, Executor worker) { throw new UnsupportedOperationException(); }
 }
 ```
+
+## Standalone coordinator and trusted driver
+
+Use HA-R01 through HA-R06. No other artifact may import an implementation under this module's internal packages. The trusted adapter uses the factories below. Its driver receives one serialized RunChannel per run, inaccessible to end users, handlers and observers. Stages signal acceptance only after the corresponding state transition is committed. All references are borrowed except the harness returned by open. Factories validate synchronously without opening a connection. Models supplies read operations only. Branch selection remains owned by the coordinator. Missing optional capabilities fail with UNSUPPORTED. UsageService routes reads and the driver owns its corresponding trusted sinks. Authorities and object ownership are defined in the [rehearsal contract](../libraries/harness.md#rehearsal-decisions).
+
+```java
+package io.github.izuloom.korda.harness;
+
+import java.time.Clock;
+import java.util.concurrent.Executor;
+
+public final class Harnesses {
+    private Harnesses() { throw new UnsupportedOperationException(); }
+    public static ToolRegistry registry() { throw new UnsupportedOperationException(); }
+    public static RunStore memoryStore(Clock clock, Executor worker) { throw new UnsupportedOperationException(); }
+    public static RetrievalPage fuse(RetrievalPlan plan, java.util.Map<String,RetrievalPage> streams) { throw new UnsupportedOperationException(); }
+    public static Harness open(EnginePorts ports, AgentDriver driver) { throw new UnsupportedOperationException(); }
+}
+```
+
+```java
+package io.github.izuloom.korda.harness;
+
+import io.github.izuloom.korda.harness.usage.UsageService;
+import java.time.Clock;
+import java.util.Optional;
+import java.util.concurrent.Executor;
+
+public record EnginePorts(String app, RunStore store, ModelCatalog models, UsageService usage, ToolRegistry tools,
+                          Optional<Skills> skills, Optional<Memories> memories, Optional<Retrieval> retrieval,
+                          Optional<Artifacts> artifacts, Optional<TraceSink> traces, Optional<Checkpoints> checkpoints,
+                          Clock clock, Executor worker) {}
+```
+
+```java
+package io.github.izuloom.korda.harness;
+
+import io.github.izuloom.korda.harness.usage.ContextBudget;
+import java.util.Optional;
+import java.util.concurrent.CompletionStage;
+
+public interface AgentDriver {
+    CompletionStage<Void> start();
+    CompletionStage<Boolean> permits(String operation, String resourceDigest, CallContext caller);
+    CompletionStage<ContextBudget> measure(ContextSnapshot snapshot, CallContext caller);
+    CompletionStage<ContextSnapshot> compact(ContextSnapshot snapshot, ContextPolicy policy, CallContext caller);
+    CompletionStage<Void> drive(RunChannel channel, Optional<Checkpoint> resume);
+    CompletionStage<Void> stop();
+}
+```
+
+```java
+package io.github.izuloom.korda.harness;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletionStage;
+import java.util.function.Function;
+
+public interface RunChannel {
+    RunId id();
+    RunRequest request();
+    CallContext caller();
+    ContextSnapshot context();
+    CompletionStage<List<Message>> history();
+    CompletionStage<String> skillText(SkillSelection selection);
+    CompletionStage<Memory> memory(MemoryId id);
+    CompletionStage<Lease> writer();
+    CompletionStage<Void> cancelled();
+    CompletionStage<ModelCallId> reserveModel(String agent, ModelRef model, String requestDigest);
+    CompletionStage<Commit> project(String sessionRef, String eventId, String digest, long sourceSeq,
+                                    List<Function<EventHeader,RunEvent>> events);
+    CompletionStage<ToolGate> prepare(ToolCall<?> call);
+    CompletionStage<Void> correlate(ToolCallId id, String invocationId, String confirmationId);
+    CompletionStage<DecisionReceipt> decision(ApprovalId id);
+    CompletionStage<ToolResult<?>> invoke(ToolCallId id);
+    CompletionStage<Void> suspend(CheckpointId checkpoint, String reason);
+    CompletionStage<Void> finish(Optional<MessageDraft> output, Optional<Problem> failure);
+}
+```
+
+```java
+package io.github.izuloom.korda.harness;
+
+import java.util.Optional;
+
+public record ToolGate(ToolCallId id, Optional<ApprovalView> approval, Optional<ToolResult<?>> completed) {}
+```
+
+
+RunRequest.contextId is absent for a minimal context or identifies the exact authorized result of compose/truncate/compact. A preview is never executable. currentLease returns the last issued record even if expired, or empty before the first claim. partitions is a host-only enumeration of authenticated store registrations for this app, 1–200 per stable page in partition hash order. Retain prior epochs until the run tombstone is safely removed. Retriever.search accepts the empty cursor at entry and a source-issued continuation thereafter. Retrieval.next accepts only its own issued continuation. A merge takes one terminal page per unique ranked stream and the original scope and topK through the plan.
+
+EnginePorts is an immutable borrowed-service binding. AgentDriver.start and stop are called once each, with stop also on partial start failure. The driver has no public setter after open. Driver stages must honor asynchronous cancellation. commit callbacks for project are deterministic detached factories, never executed inside a store transaction. channel.writer returns a checked current lease, never an unfenced epoch number. ToolGate.completed and approval cannot both be present. Two absent optionals mean already prepared and exempt from approval. The gate alone cannot dispatch an action. The adapter must close each active channel using finish or suspend, or return an exceptional stage. Failure to do so yields DRIVER_INCOMPLETE. No closure sends a second request.
+
+
+The synchronous fuse function is the pure bounded ranking step for already authorized complete inputs. It never grants access. Retrieval.merge performs authorization and freshness checks before and after calling it. Skills.instructions resolves only a currently activated and authorized SKILL.md body. Memories.get reads the exact authorized current version. RunChannel.history, skillText and memory are narrowed to the bound snapshot with revalidation on delivery. They cannot read an excluded component. History contains the selected committed order, with current input last exactly once. The driver must not append that input from a second source.
+
+RunStore.proof is a trusted partition-scoped lookup of the original committed watermark, revisions and time by mutation identity. Return empty when absent. Verify exact source digest separately against the protected outbox row before returning a duplicate proof. It never renews a lease or creates an entry.

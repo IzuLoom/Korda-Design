@@ -415,9 +415,10 @@
     },
     {
       "artifact": "harness-api",
-      "revision": 2,
-      "sha256": "cdc0f9c3e2ca60a38c4afffbe67bfd2b8e11d63ac9888c7a0b85084f7b996d6d",
+      "revision": 3,
+      "sha256": "da259ad745503f796313ebe961528bbc7916f14991570dab41eb82bb2fe97547",
       "topLevel": [
+        "io.github.izuloom.korda.harness.AgentDriver",
         "io.github.izuloom.korda.harness.ApprovalDecision",
         "io.github.izuloom.korda.harness.ApprovalId",
         "io.github.izuloom.korda.harness.ApprovalMode",
@@ -455,11 +456,13 @@
         "io.github.izuloom.korda.harness.DrainReport",
         "io.github.izuloom.korda.harness.Durability",
         "io.github.izuloom.korda.harness.Effect",
+        "io.github.izuloom.korda.harness.EnginePorts",
         "io.github.izuloom.korda.harness.EventHeader",
         "io.github.izuloom.korda.harness.GenerationOptions",
         "io.github.izuloom.korda.harness.Harness",
         "io.github.izuloom.korda.harness.HarnessException",
         "io.github.izuloom.korda.harness.HarnessState",
+        "io.github.izuloom.korda.harness.Harnesses",
         "io.github.izuloom.korda.harness.Head",
         "io.github.izuloom.korda.harness.Hit",
         "io.github.izuloom.korda.harness.Lease",
@@ -506,6 +509,7 @@
         "io.github.izuloom.korda.harness.Role",
         "io.github.izuloom.korda.harness.Row",
         "io.github.izuloom.korda.harness.RowKey",
+        "io.github.izuloom.korda.harness.RunChannel",
         "io.github.izuloom.korda.harness.RunEvent",
         "io.github.izuloom.korda.harness.RunHandle",
         "io.github.izuloom.korda.harness.RunId",
@@ -539,6 +543,7 @@
         "io.github.izuloom.korda.harness.ToolCodec",
         "io.github.izuloom.korda.harness.ToolContext",
         "io.github.izuloom.korda.harness.ToolDefinition",
+        "io.github.izuloom.korda.harness.ToolGate",
         "io.github.izuloom.korda.harness.ToolHandler",
         "io.github.izuloom.korda.harness.ToolKey",
         "io.github.izuloom.korda.harness.ToolPreparation",
@@ -599,9 +604,9 @@
         "io.github.izuloom.korda.harness.usage.UsageSummary",
         "io.github.izuloom.korda.harness.usage.UsageTotals"
       ],
-      "classCount": 213,
-      "publicMemberCount": 1678,
-      "abiSha256": "de3945ee8bf24986a7e6e280c3b428e180374f8b9b0acac68980b4867233aee0"
+      "classCount": 218,
+      "publicMemberCount": 1736,
+      "abiSha256": "1c6a9ef45b023377fd4441a90ef24b2dd76ef501dd3d355a41e8e9a51b9bd22c"
     },
     {
       "artifact": "harness-adk",
