@@ -33,3 +33,4 @@ The [Plan handoff](https://github.com/IzuLoom/Korda-Plan/blob/docs/headless-libr
 - [DOC-01 · Bounded extraction and durable source positions](documents.md)
 - [Enforce policy before admitting a process](sandbox.md)
 - [Device transport, registration and routing](device.md)
+- [Publication boundaries, build contracts and native consumers](engineering.md)
