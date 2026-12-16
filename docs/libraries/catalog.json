@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "apiIndexSha256": "dd90e9377baf7b8d27793dcedc197daf97057b1299aef58e22cefa04dc037df9",
+  "apiIndexSha256": "3085c62288ffcdfc1e92c95c1c1730b94a6b8e02b8a8450ba18f5044e6198b16",
   "mode": "design-only",
   "group": "io.github.izuloom.korda",
   "existing": {
@@ -98,12 +98,12 @@
     },
     {
       "id": "adk",
-      "revision": 2,
+      "revision": 3,
       "reviewAfter": [
         "harness",
         "usage"
       ],
-      "sha256": "5be1f39082e97cb3242b8b6f094b311f36ee1884e782e3574823d305caf01119"
+      "sha256": "b9266a22e7084f3492ca96ed87ae91a4d655a18c65fc9befcfd529598cf8bfe9"
     },
     {
       "id": "harness-tools",

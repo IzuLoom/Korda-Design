@@ -600,8 +600,8 @@
     },
     {
       "artifact": "harness-adk",
-      "revision": 1,
-      "sha256": "8e72dda0a105f55cf36472373020fb7ae90bb64336e8701bcc61fe4324310f82",
+      "revision": 2,
+      "sha256": "1a284f7ce768d409535e3a931c4de0bcd89825bd76a0c0bfe798bd1b151c3bc0",
       "topLevel": [
         "io.github.izuloom.korda.harness.adk.AccessGrant",
         "io.github.izuloom.korda.harness.adk.Action",
@@ -614,20 +614,24 @@
         "io.github.izuloom.korda.harness.adk.IdentitySource",
         "io.github.izuloom.korda.harness.adk.InputDigest",
         "io.github.izuloom.korda.harness.adk.JournalAppend",
+        "io.github.izuloom.korda.harness.adk.JournalBytes",
         "io.github.izuloom.korda.harness.adk.JournalCommit",
         "io.github.izuloom.korda.harness.adk.JournalEvent",
         "io.github.izuloom.korda.harness.adk.JournalKey",
+        "io.github.izuloom.korda.harness.adk.JournalSlot",
         "io.github.izuloom.korda.harness.adk.PolicyService",
+        "io.github.izuloom.korda.harness.adk.Projection",
         "io.github.izuloom.korda.harness.adk.ProtectedValue",
         "io.github.izuloom.korda.harness.adk.Scope",
         "io.github.izuloom.korda.harness.adk.SessionImage",
         "io.github.izuloom.korda.harness.adk.SessionJournal",
         "io.github.izuloom.korda.harness.adk.Target",
+        "io.github.izuloom.korda.harness.adk.ValueRole",
         "io.github.izuloom.korda.harness.adk.Workflow"
       ],
-      "classCount": 21,
-      "publicMemberCount": 181,
-      "abiSha256": "e5fabece879b061e87ad4781b7c5c199939148b6228002d32fb1f25812cca53a"
+      "classCount": 25,
+      "publicMemberCount": 214,
+      "abiSha256": "55c7d90da919f52295aedf0ea8dd1a56225ab4e4a544ed64a05afd446a93f9f8"
     },
     {
       "artifact": "harness-mcp",

@@ -1,6 +1,6 @@
 # harness-adk · public declarations
 
-ADK-01 and HNS-01 revision 2, USG-01 revision 1. Declaration revision 1. This is the Google Cloud implementation of Harness. The public surface uses only the declared Korda API and skill-reader types plus JDK classes. All com.google.adk, Google Gen AI, authentication library and reactive classes remain behind the implementation boundary.
+ADK-01 revision 3, HNS-01 revision 3, USG-01 revision 2. Declaration revision 2. This is the Google Cloud implementation of Harness. The public surface uses only the declared Korda API and skill-reader types plus JDK classes. All com.google.adk, Google Gen AI, authentication library and reactive classes remain behind the implementation boundary.
 
 This catalog fixes the Java surface. Every fenced declaration is a separate compilation unit. Placeholder method bodies are solely for signature compilation. No SDK, consumer or runtime behavior is delivered here. All public record constructors, accessors, enum constants and interface operations are included in the section’s acceptance mapping. Each handwritten declaration must document its purpose, validation, concurrency, failure and ownership at the declaration site.
 
@@ -216,13 +216,15 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-public record JournalEvent(String eventId, long seq, RunId runId, String invocationId, String author, String agentBranch, String digest, ProtectedValue event, Optional<ProtectedValue> stateDelta, List<String> actionRefs, Instant occurredAt) {}
+public record JournalEvent(String eventId, long seq, RunId runId, String invocationId, String author, String agentBranch, String digest, ProtectedValue event, Optional<ProtectedValue> stateDelta, ProtectedValue resultingState, List<String> actionRefs, Instant occurredAt) {}
 ```
 
 ```java
 package io.github.izuloom.korda.harness.adk;
 
-public record JournalAppend(JournalKey key, long expectedRevision, long epoch, JournalEvent event, ProtectedValue resultingState, String outboxId) {}
+import io.github.izuloom.korda.harness.Lease;
+
+public record JournalAppend(JournalKey key, long expectedRevision, Lease writer, JournalEvent event, String outboxId) {}
 ```
 
 ```java
@@ -244,6 +246,12 @@ import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 
 public interface SessionJournal {
+    CompletionStage<ProtectedValue> stage(JournalSlot slot, JournalBytes plaintext);
+    CompletionStage<JournalBytes> open(JournalSlot slot, ProtectedValue value);
+    CompletionStage<List<Projection>> pending(JournalKey key, int limit);
+    CompletionStage<Void> acknowledge(JournalKey key, String outboxId, String digest, long runWatermark);
+    CompletionStage<Integer> rewrap(JournalKey key, String fromWrappingKey, String toWrappingKey, int limit);
+    CompletionStage<Integer> sweep(JournalKey key, int limit);
     int schemaVersion();
     Durability durability();
     CompletionStage<SessionImage> create(SessionImage initial);
@@ -255,3 +263,45 @@ public interface SessionJournal {
     CompletionStage<Void> flush(JournalKey key, long through);
 }
 ```
+
+
+### Protected content and recovery
+
+These are host-only ports. Never forward them to a model, tool or service consumer. JournalSlot binds the key, role, destination sequence and source event. Sequence zero takes a STATE with eventId `seed`. Sequences one and later take EVENT and STATE with an optional DELTA. Opening a different role or sequence must fail. Never use an arbitrary reference as a filesystem path or URL.
+
+```java
+package io.github.izuloom.korda.harness.adk;
+
+public enum ValueRole { STATE, EVENT, DELTA }
+```
+
+```java
+package io.github.izuloom.korda.harness.adk;
+
+public record JournalSlot(JournalKey key, ValueRole role, long seq, String eventId) {}
+```
+
+```java
+package io.github.izuloom.korda.harness.adk;
+
+public final class JournalBytes implements AutoCloseable {
+    public JournalBytes(byte[] bytes) { throw new UnsupportedOperationException(); }
+    public int length() { throw new UnsupportedOperationException(); }
+    public byte[] copy() { throw new UnsupportedOperationException(); }
+    public boolean closed() { throw new UnsupportedOperationException(); }
+    public void close() { throw new UnsupportedOperationException(); }
+    public String toString() { throw new UnsupportedOperationException(); }
+}
+```
+
+```java
+package io.github.izuloom.korda.harness.adk;
+
+public record Projection(JournalKey key, String outboxId, JournalEvent event, String prefixDigest) {}
+```
+
+JournalBytes takes a defensive copy of 1 through 4194304 bytes. Never print contents. Keep original length after idempotent close. Serialize copy against close. A closed copy request fails with IllegalStateException. Clear the owned buffer on close. Stage copies synchronously before returning a stage and clears temporary copies on both paths. The caller closes its own input immediately after stage returns, and closes every successful open result. A cancelled open that cannot transfer ownership closes the result internally. No serialized Java objects, direct arrays in records or SDK types.
+
+Stage durably reserves one encrypted immutable object, never a visible event. Open authenticates a committed live reference, returns one owned buffer or no bytes on failure. Pending lists unacknowledged projections in increasing sequence order. Acknowledge binds the event digest to a verified RunStore receipt. Repeating the identical acknowledgment is harmless. Rewrap changes only the host wrapping key of up to limit live or staged objects in objectRef order. Never mutate the logical keyVersion of a ProtectedValue. Sweep reclaims at most limit eligible objects using database time. Maintenance returns the count changed. All three bounded methods accept 1 through 200. Different wrapping keys and a separately authorized maintenance identity are mandatory for rewrap. Sweep and rewrap never advance a session's visible revision. Journal operations report HarnessException with the codes in the paired [transaction contract](../libraries/adk.md#implementation-decisions). No administrative operation is inferred from a model permission.
+
+**Consumer checks** AD-J01 through AD-J10 and AD-S02 through AD-S05.
