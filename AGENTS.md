@@ -8,7 +8,7 @@ phase record and canonical handoff for current scope and authority.
 
 ## Integration
 
-Start from the current remote integration tip in an isolated task branch/worktree.
+Start from the current remote `next` tip in an isolated task branch/worktree.
 Submit coherent changes through pull requests; verify the designated target
 before creation and merge. Integrate after review and applicable local/remote
 checks under existing authorization. Preserve published history and inspect the

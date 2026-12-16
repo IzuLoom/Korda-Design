@@ -1,3 +1,16 @@
+# H1 · Headless Java libraries
+
+The active scope is [independent Maven libraries](docs/libraries/README.md).
+The only PR base is `next`. This batch covers design, implementation planning
+and documentation checks. No product changes, publication or merge.
+The maintainer confirms the Linux x64, macOS arm64 and Windows x64 MXC
+baseline. Qualify new consumers without reopening binding work.
+
+## Earlier MXC phase (archived)
+
+The remaining branch names, permissions, verification status and future tense
+below apply only to the historical batch.
+
 # Current phase
 
 **Batch:** Korda-Mxc-01
