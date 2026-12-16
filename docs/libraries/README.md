@@ -31,3 +31,4 @@ The [Plan handoff](https://github.com/IzuLoom/Korda-Plan/blob/docs/headless-libr
 - [Skills and agent runtime contracts](harness.md)
 - [Release verification and promotion](release.md)
 - [DOC-01 · Bounded extraction and durable source positions](documents.md)
+- [Enforce policy before admitting a process](sandbox.md)
