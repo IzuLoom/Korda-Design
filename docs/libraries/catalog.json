@@ -68,9 +68,9 @@
     },
     {
       "id": "mcp",
-      "revision": 1,
+      "revision": 2,
       "reviewAfter": [],
-      "sha256": "18130acd8de6131fce34c2d97f413d7d4e2a271ed6e2c11977871014a6b82682"
+      "sha256": "ce67eb828f6ad0b05edafd5976e5eaa9e8707e0237ff3745643e94714d2703ef"
     },
     {
       "id": "mcp-bridges",

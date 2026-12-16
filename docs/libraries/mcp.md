@@ -1,6 +1,6 @@
 # MCP protocol, directory and gateway
 
-**MCP-01 · revision 1 · documented candidate**. This contract governs three independent Java libraries. The protocol is usable in a plain command-line process. No UI, Spring AI, ADK, device runtime, native sandbox, database, browser, hosted service or account system is required. One target is a small server with a single echo tool. Another is a host composing explicitly granted external tools. A public tool name is never authority.
+**MCP-01 · revision 2 · documented candidate**. This contract governs three independent Java libraries. The protocol is usable in a plain command-line process. No UI, Spring AI, ADK, device runtime, native sandbox, database, browser, hosted service or account system is required. One target is a small server with a single echo tool. Another is a host composing explicitly granted external tools. A public tool name is never authority.
 
 ## Evidence and baseline
 
@@ -212,3 +212,143 @@ Record trace, opaque request reference, profile, method class, catalog revision,
 ## Qualification and evolution
 
 A plain JVM consumer and a separately built GraalVM Native Image consumer MUST execute the same positive and negative cases for every advertised profile and platform. Include the HTTP servlet in an isolated embedded container consumer as well as no-Servlet stdio. Register JSON mapper/validator providers, records, conditional resources, trust material loading and SDK-specific reflection precisely. The inspected SDK core JAR had no bundled `META-INF/native-image` entries. Avoid image-build secrets and eager HTTP clients. Unsupported combinations remain blocked without a JVM fallback passing the native gate. Version any change to the allowed schema subset, alias resolution, visibility, deadlines or error semantics. Run old-consumer fixtures on upgrades and invalidate cached cursors on a policy/schema change. Required case families are MC01–MC04, ML01–ML06, MS01–MS06 and MX01–MX05 in the implementation plan.
+
+## Implementation decisions
+
+The following choices fix the internal execution order of MCP-01. The three public catalogs determine signatures. A method named here without a public declaration is a private implementation detail. Apply all seven decisions before exposing the first accepting endpoint.
+
+### 1. Lock the actual graph and reproduce the boundary
+
+**mechanism_verified on 2026-12-16.** Linux x86_64 kernel 6.12.63, Oracle JDK 27.0.1.1, javac targeting release 25, Maven 3.10.2, dependency plugin 3.9.0. Resolve fresh Central classpaths in a temporary Maven project using `mvn -B -ntp -f fixture.xml org.apache.maven.plugins:maven-dependency-plugin:3.9.0:build-classpath -Dmdep.outputFile=fixture.cp`. Use a private initially empty local repository. Record each path as GAV and SHA-256. No candidate Korda JAR was available. The following probes used only external libraries.
+
+| Fixture POM in declaration order | Actual runtime selection |
+| --- | --- |
+| SDK mcp 2.2.1 only | Jackson core/databind 3.1.9, YAML 3.2.1, annotations 2.21, SLF4J 2.0.20 |
+| SDK, the four reviewed Jackson entries, direct NetworkNT 3.0.8 | Jackson aligned at 3.2.1 and annotations 2.22, SLF4J changed to 2.0.19 under Maven mediation |
+| Same POM plus direct org.slf4j:slf4j-api:2.0.20 | Jackson aligned, SLF4J 2.0.20, SDK bundle/core/JSON 2.2.1, jspecify 1.0.1, reactor-core 3.9.0, reactive-streams 1.0.4, snakeyaml-engine 3.0.1, itu 1.14.0, NetworkNT 3.0.8 |
+
+This refines the earlier dependency list. Declare `org.slf4j:slf4j-api:2.0.20` as an additional exact implementation dependency of each of the three Korda artifacts. Do not install a logging provider. The first two rows are diagnostic controls. Enforce row three on the SDK consumer. The pure core retains only the codec/validator and logging closure and must omit SDK and Reactor. Check both publication formats. The relative depth of a transitive request matters even when both versions load.
+
+Two temporary Java servers bound the [modern SDK request manager](https://github.com/modelcontextprotocol/java-sdk/blob/5f2470ecf80b56a11eed7bbdcfc16c6bfa38f8f4/mcp-core/src/main/java/io/modelcontextprotocol/modern/server/McpServer.java) and the [legacy async builder](https://github.com/modelcontextprotocol/java-sdk/blob/5f2470ecf80b56a11eed7bbdcfc16c6bfa38f8f4/mcp-core/src/main/java/io/modelcontextprotocol/server/McpServer.java) to separate standard streams. Set serverInfo to fixture/1. Register the one schema below. Each call increments a private counter and echoes only text. An independent line driver used five-second reads, one process per graph and profile, sending seven modern requests and six legacy requests plus the initialized notification. Compare parsed JSON trees between the first and third graph rows. **26 responses, all 13 pairs equal, one handler entry in each of four processes.** Both accepted a valid four-character-bounded argument, produced a tool error for five characters, treated explicit null as an absent argument and leaked different diagnostics for an unknown name. This establishes the need for pre-decode null rejection and final error projection. The first graph's success is insufficient compatibility evidence for aligned releases.
+
+A second probe used the third graph and actual async SDK clients against these Java subprocesses. Modern `discover().block` returned supported revision 2026-07-28, tools, private cache scope, TTL zero and server info in metadata. Legacy `initialize()` returned 2025-11-25. Both listed echo and returned a text block with ok. The legacy stock launcher was used only as an external control. The test harness terminated its synthetic processes after the observations. Neither probe verifies Korda supervision, process cleanup, an authenticated network, Native Image or any third-party account.
+
+### 2. Golden transcripts and stable schema identity
+
+Use [stdio framing](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio) and [legacy initialization](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle). A replay file contains exactly one object per UTF-8 line and one LF after each object, no BOM. The first two lines below are modern request and response. The next four are legacy initialization request, initialized notification sent only after the matching successful initialize response, request and response. The driver checks that the omitted intermediate response carries result.protocolVersion 2025-11-25, serverInfo fixture/1 and tools.listChanged false.
+
+```jsonl
+{"jsonrpc":"2.0","id":"7","method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},"name":"echo","arguments":{"text":"ok"}}}
+{"jsonrpc":"2.0","id":"7","result":{"content":[{"type":"text","text":"ok"}],"isError":false,"resultType":"complete","_meta":{"io.modelcontextprotocol/serverInfo":{"name":"fixture","version":"1"}}}}
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"peer","version":"1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized","params":{}}
+{"jsonrpc":"2.0","id":"7","method":"tools/call","params":{"name":"echo","arguments":{"text":"ok"}}}
+{"jsonrpc":"2.0","id":"7","result":{"content":[{"type":"text","text":"ok"}],"isError":false}}
+```
+
+| Literal file line including LF | Bytes | SHA-256 |
+| --- | --- | --- |
+| 1 | 213 | cbb739b78f4bf761c111eafaf107746915ffa2326152a87af87d465327ac3bea |
+| 2 | 198 | a6c3180bf4eefd1b51d6ef58cc550dac801e4691d647b1e9a80df6f00c5dbc27 |
+| 5 | 100 | b733e765f377fb7513d2e15d1149b3a3be689ed28e9e27ad81c1b90682319f68 |
+| 6 | 94 | 7318480eed2926411d3c8d188521563cf9850413954f7e6763d862c806569d14 |
+
+Hash fixture bytes before replay. Compare runtime JSON structurally with typed IDs retained. Object member order has no protocol significance. Hash schema identity independently from transport framing. The exact input schema `{"type":"object","properties":{"text":{"type":"string","maxLength":4}},"required":["text"],"additionalProperties":false}` is 120 bytes. With no output schema the digest input is four-byte big-endian 120, those 120 bytes, then four zero bytes. Expected version `5bf0ba72773bd5e1403e1a2d68e233b249ee2c26191605f1477727621f2c3115`.
+
+A local declaration retains its supplied schema bytes. The remote wire has schema objects. Preserve the raw UTF-8 span from the opening object delimiter to the matching close when receiving a definition. Associate spans with the verified envelope and page index before SDK conversion. Never derive the key from iteration order of an SDK map. If an SDK transport discards those spans, supply the bounded token-capturing mapper described below. Project a new key only from an authenticated origin, exact reported name and version digest. Reject duplicates with differing bytes in one listing. Removed names invalidate that listing even when a replacement appears with an identical schema.
+
+### 3. Core decoder and bounded validator
+
+Implement a streaming preflight over a strict UTF-8 decoder with malformed and unmappable actions REPORT. Use [Jackson Core 3.2.1](https://repo.maven.apache.org/maven2/tools/jackson/core/jackson-core/3.2.1/) `JsonFactory.builder()` and `StreamReadFeature.STRICT_DUPLICATE_DETECTION` with read constraints, followed by explicit token accounting. Do not enable relaxed syntax, coercion or polymorphic binding. Keep no mutable mapper configuration after publication. Reject decoded strings containing an unpaired surrogate. Count the root as depth one. Each object, array and scalar contributes one node. A field name consumes UTF-8 string quota, does not add a value node and may not repeat within its object. Limit number token length before parsing. Use mathematical integers for integral tokens and exact decimal parsing for fractional tokens. Keep scalar numbers finite. No generic mapping of strings into numbers.
+
+The entry preflight rejects a JSON-RPC batch, wrong version, invalid ID, missing request method, duplicate member, explicit null arguments, overlong line or trailing root before a typed SDK handler sees it. A missing tool arguments member becomes an empty object only at the operation boundary. A null block or result is never equivalent to absence. Enforce the protocol frame limit separately from the payload limits. Per-page and content accounting includes all escaping and multibyte UTF-8.
+
+1. Parse each schema into an immutable validated node. Permit only `type`, `properties`, `required`, `items`, `enum`, `const`, `minimum`, `maximum`, `minLength`, `maxLength`, `minItems`, `maxItems`, `additionalProperties` and `description`. Require a single type string from object, array, integer, number, boolean or string. Allow arbitrary property names as map keys only under properties. Treat nested schema values recursively. Reject duplicate required names, undeclared required keys, negative length, contradictory bounds, unknown keywords, network resolution, arbitrary formats and patterns. Owned object schemas at every level require additionalProperties false. Validate argument values against the exact output of this preflight.
+2. Build `SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)` and use `getSchema(JsonNode)` and `Schema.validate(JsonNode)` from [NetworkNT 3.0.8](https://repo.maven.apache.org/maven2/com/networknt/json-schema-validator/3.0.8/). No schema location, YAML input or direct resource loader path. Compile only after the vocabulary walk. Cache 256 immutable validators per defining class loader in an access-ordered map keyed by framed schema digest and direction. Compile outside its lock, recheck inside, evict eldest after insertion. Never keep argument values or host metadata in this cache.
+3. Fail schema validation with one stable code and trace. Do not return NetworkNT paths, external descriptions, validation text or an exception cause to the peer. Project text blocks to type/text only. Resource links retain authorized URI, name and optional MIME type as inert metadata. Reject other content types. For control errors use a single bounded text block with the safe code. Enforce the serialized total before returning any prefix. Invalid post-write success always goes through uncertainty classification.
+
+### 4. SDK adapters and transport ownership
+
+Resolve generated schema classes in the selected SDK namespace. Modern entries below use `io.modelcontextprotocol.modern` and legacy entries use `io.modelcontextprotocol`. Keep these adapter packages distinct. The SDK owns MCP message interpretation. Korda owns the preflight, identity, bounds, directory revision and result policy.
+
+| Surface | Required adapter path |
+| --- | --- |
+| Modern client | Bind `client.McpClient.async(transport).jsonMapper(mapper).roundTimeout(remaining).callTimeout(remaining).build()`. Read `discover().supportedVersions()` on the resolved result. Use `tools().cursor(c).list()`, `resources().cursor(c).list()` and `prompts().cursor(c).list()` for one page. Use `tool(definition).arguments(map).callOnce()`, `resource(uri).readOnce()` and `prompt(name).arguments(map).getOnce()`. Reject input-required outcomes. No implicit continuation or full-list cache. |
+| Modern server | Register `server.McpServer.builder().supportedVersions(List.of("2026-07-28"))` with server info and explicit mapper. Use `server.feature.ToolsFeature.ofAsync` over `McpAsyncToolRepository.list/find` and `McpAsyncTool.of`. Apply `ResourcesFeature.ofAsync` over `McpAsyncResourceRepository.list/find` and `McpAsyncResource.of`, `PromptsFeature.ofAsync` over `McpAsyncPromptRepository.list/find` and `McpAsyncPrompt.of`. Empty lookup yields no handler. Use `ToolsPage`, `ResourcesPage` and `PromptsPage` with private scope and zero TTL. Return `McpAsyncResponse.result` or one `streaming` response with bounded progress via `McpAsyncNotifier.progress`. |
+| Modern transport | Stdout input uses `StdioMcpClientTransport.builder(fromServer,toServer).inputMaxSize(1048576).start()`. Server uses `new StdioMcpTransport(manager,mapper,in,out,1048576)`. Subscribe once to start and retain that lifetime subscription. Use `HttpClientMcpTransport.builder(endpoint).requestCustomizer(...).maxResponseSize(1048576)` with redirects disabled. Set only the scoped Authorization value with `McpHttpRequestHeaders.set`. Register `HttpServletMcpTransport.builder(manager).endpoint(path).contextExtractor(...).maxRequestSize(1048576)`. |
+| Legacy client | Use `client.McpClient.async(transport).enableCallToolSchemaCaching(false).initializationTimeout(remaining).requestTimeout(remaining).build()`. Verify `initialize()` before requests. Use `listTools(c)`, `listResources(c)`, `listPrompts(c)`, `callTool(new CallToolRequest(name,map))`, `readResource(new ReadResourceRequest(uri))` and `getPrompt(new GetPromptRequest(name,args))`. Bind `spec.McpSchema` request types, with a copied Map of string keys and object values for prompt arguments. |
+| Legacy server | Register `server.McpServer.async(provider).validateToolInputs(true).addToolFilter(...).toolCall(...).build()` with explicit server info and features. `McpAsyncListFilter.isVisible` is request-local. Reinforce it in the handler. Use `resources` and `prompts` with `McpServerFeatures.AsyncResourceSpecification` and `AsyncPromptSpecification` only for partition-isolated mounts. Add/remove through `McpAsyncServer.addTool/removeTool` and corresponding resource and prompt operations while admissions are sealed. Reject reconfiguration if an atomic visibility transition cannot be guaranteed. |
+| Legacy transport | Set `HttpClientStreamableHttpTransport.builder(baseUri).endpoint(path).supportedProtocolVersions(List.of("2025-11-25")).resumableStreams(false).openConnectionOnStartup(false)` with scoped authorization customizer and bounded response. Server uses `HttpServletStreamableServerTransportProvider.builder().mcpEndpoint(path).contextExtractor(...).maxRequestSize(1048576)` or `StdioServerTransportProvider(mapper,in,out,1048576)`. Reject all other handshake versions before SDK dispatch. |
+
+All adapters select exactly one mapper supplier and one validator supplier via the SDK service descriptors. Wrap the obtained `McpJsonMapper` once per transport to preflight raw bytes and record definition spans. For decoded input paths lacking original bytes intercept the stream before the mapper. Reject duplicate providers and fail startup if a raw ingress boundary cannot be established. Never invoke an owned effect while still validating its frame. For HTTP servers use an async-capable request wrapper providing a bounded replayable body and response wrapper applying the final error projection before commit. Handle one SSE event at a time. Keep transport-specific version errors intact.
+
+The [legacy transport SPI](https://github.com/modelcontextprotocol/java-sdk/blob/5f2470ecf80b56a11eed7bbdcfc16c6bfa38f8f4/mcp-core/src/main/java/io/modelcontextprotocol/spec/McpClientTransport.java) requires a supervised stream adapter. `connect(handler)` installs one read pump, then completes readiness. `sendMessage` serializes one validated JSON-RPC object with LF through the single writer and completes only at flush. `unmarshalFrom` delegates to the SDK mapper with its TypeRef. `protocolVersions` returns only 2025-11-25. On errors notify `setExceptionHandler` once and fail outstanding sends. `closeGracefully` seals writes, closes input to the child and joins read and stop completion within the supervisor budget. The adapter never constructs a new process.
+
+### 5. Authorization, catalog transactions and cursor algorithm
+
+Before any body parsing, enforce host-provided TLS chain/hostname verification and an exact origin allowlist. Strip no untrusted authorization fields into the next hop. Check the audience for the exact effective endpoint, issuer against the configured trust relationship, current expiration and scope. One verified identity per HTTP operation. Resolve the authenticated context before creating the SDK exchange and place the immutable identity under an internal transport-context key. Never store it in a ThreadLocal. All credentials stay in the host. Bind stdio to a single host identity, terminate on expiry and use a new process after renewal. The pre-dispatch policy is independent from endpoint authorization and catalog visibility.
+
+For [modern HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http), use only POST and a response scoped to that request. The [Servlet transport](https://github.com/modelcontextprotocol/java-sdk/blob/5f2470ecf80b56a11eed7bbdcfc16c6bfa38f8f4/mcp-core/src/main/java/io/modelcontextprotocol/modern/server/transport/HttpServletMcpTransport.java) compares Mcp-Method and MCP-Protocol-Version to the body, and Mcp-Name to the tool name, prompt name or resource URI as applicable. Reject multiple header values and mismatches. Return HTTP 400 with -32020 on this error. No legacy session on this path. Legacy HTTP binds the session to the authenticated partition. A changed subject cannot reuse a session. After removal or expiry invalidate it and return 404 to a formerly authorized stale session. Do not issue an implicit retry for an effectful request.
+
+The endpoint owns the following volatile indexes. No persistent schema or background catalog synchronization exists. All entries are process-local and deleted on drain. The host owns durable effect audit and policy revisions.
+
+| Index | Identity | Fields and update discipline |
+| --- | --- | --- |
+| Catalog | endpoint, kind, name or exact URI | Immutable entry token, pinned definition, original key, handler and reference count. Publish a new map and revision in one write-locked transition. An old registration can remove only its own token. |
+| Cursor | 24 random bytes, base64url without padding | Endpoint ID, operation, identity domain, subject, sorted scopes, policy epoch, catalog revision, next visible index, earlier of expiry and now +60 seconds. Fixed 1024-entry LRU. Compare all values, never cursor possession alone. |
+| Request | generation, direction, typed wire ID | Reference, grant epoch, deadline and terminal state. Preserve integer zero. String "7" and integer 7 are distinct. Require an integer in the exactly interoperable signed range ±9007199254740991 or a nonempty string ≤128 UTF-8 bytes. In HTTP modern, generation includes exchange identity. |
+| Limiter | endpoint, authenticated subject or exact alias | Acquire all three counters or none under the short admission lock. Release after the single terminal transition. Keep independent cancellation and error capacity when invocation permits are exhausted. |
+
+```text
+page(identity, kind, cursor)
+  verify live identity, copy immutable catalog and policy revision
+  validate cursor partition and expiry, otherwise begin at index zero
+  call visibility outside locks, omit hidden entries, sort visible keys
+  encode entries in order until the next entry breaches either page limit
+  recheck identity, policy and catalog revisions under the publication lock
+  if changed, discard the whole page and fail BAD_CURSOR
+  if more visible entries exist, store a partition-bound random next cursor
+  return the immutable list and optional next cursor
+
+guardedCall(request, expectedRevision)
+  freeze exact input, verify deadline, resolve visible pinned key and schema
+  await authorization and audit admission outside all catalog locks
+  under admission lock require live policy, unexpired identity and active entry token
+  compare expected directory revision, reserve counters and install waiter once
+  enqueue exactly one operation then release the lock
+  writer verifies queued generation and admission token immediately before handoff
+  stale unsent entry resolves REFUSED and consumes no side effect
+  any ambiguous post-handoff loss resolves UNKNOWN and requires external inquiry
+```
+
+For a new first page no cursor validation is needed. Snapshot policy must return consistent decisions for a given epoch. A host whose material grants change must advance the epoch before accepting new work. No callback I/O under locks. Client cursor records additionally bind the opaque upstream continuation token to a local token and reject repetition in the same traversal. Compare the complete ordered key, schema and description set before activating a new snapshot. Atomic version comparison is local. A peer requiring atomic remote schema binding must offer an independently authorized version-bound operation or that route remains closed.
+
+### 6. Cancellation, pressure and terminal decisions
+
+Resolve each waiter using a single atomic phase. The writer is the unique transition owner for queued to handed-off. Cancellation that wins before this transition removes the entry and settles CANCELLED. Cancellation after this transition sends at most one cancellation through the selected transport. Modern stdio uses the SDK subscription disposal path and request-specific cancellation. Modern HTTP terminates that exchange. Legacy sends a supported notifications/cancelled for the original ID or reports UNSUPPORTED. Never infer remote rollback from disconnect or local subscriber disposal.
+
+```text
+finish(waiter, signal)
+  atomically mark terminal only if still open, else retain late evidence separately
+  remove waiter only if the map still points to its exact generation and token
+  disarm deadline, release acquired permit set once, release registry lease
+  drop undemanded progress, signal terminal to the authorized observer
+  resolve one read-only result stage, preserving uncertainty after a possible write
+```
+
+Keep one pending sample per call, replace only with a larger sequence and increasing valid value. Saturate demand at Long.MAX_VALUE. One worker drains demand and serializes callbacks. A progress stream with no demand must not stall a terminal signal. Reserve a separate control queue of 64 frames per endpoint. One pending data frame per active call plus the coalesced progress slot bounds memory. If a control frame cannot be enqueued, abort the impacted channel and classify its waiters by the write boundary. An interrupted observation releases local state, never proof of business cancellation. A target operation with an external effect must have a durable host owner independent of the SDK subscription.
+
+| Condition | Protocol or transport result | Local result and recovery |
+| --- | --- | --- |
+| Invalid JSON / malformed envelope | -32700 / -32600 if a response is legal | PROTOCOL, zero handler entries. No response for valid notifications. |
+| Invalid modern revision / missing metadata / unknown method | -32022 / -32602 / -32601 | Fail the profile without fallback. Keep supported revision hint only on version errors. |
+| Duplicate in-flight ID, explicitly null arguments, hidden or unknown tool | -32602, constant invalid-params message, no upstream data | Pre-dispatch refusal. Do not disturb a prior valid waiter. |
+| Invalid schema input / business error / output violation | Bounded tool error BAD_INPUT / bounded tool error / -32603 | No input dispatch, known TOOL_ERROR or post-write UNKNOWN respectively. |
+| Missing auth / insufficient scope or bad Origin / request over budget | HTTP 401 with discovery challenge / 403 / 413 | Zero dispatches. Reauthorize only for an explicit new operation. |
+| Provider, timer or principal lost before send / reply lost after send | Cleanly reject / terminate invalid exchange | REFUSED / UNKNOWN. Never treat an error string as a verified receipt. |
+
+### 7. Restart, upgrade and native constraints
+
+Cold start generates fresh endpoint, directory and peer tokens, starts with no credentials or subscriptions and rebuilds the explicit host catalog. No session, permit or cursor survives. A surviving host journal must reconcile ambiguous effects before re-admission. Never use a local cursor as a distributed execution checkpoint. A rolling update drains the old endpoint, starts a new one on its explicitly selected version, verifies the two profile probes and moves traffic only after positive authorization and a negative cross-identity test. On failure return routing to the prior verified GAV, regenerate ephemeral identities, reauthorize and rerun both probes. No mutation of a published artifact.
+
+The image must include both service descriptors `io.modelcontextprotocol.json.McpJsonMapperSupplier` and `io.modelcontextprotocol.json.schema.JsonSchemaValidatorSupplier` under `META-INF/services/`. Verified provider classes in the published mapper JAR are `io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapperSupplier` and `io.modelcontextprotocol.json.schema.jackson3.JacksonJsonSchemaValidatorSupplier`. Require exactly one of each only for the transport artifacts. Generate reachability entries for actual encoded SDK records, validator data and conditional Servlet classes. Do not embed random cursor state, host trust configuration, live credentials or network resources during the image build. The pure core must validate offline without the SDK. Require separate no-Servlet and authenticated Servlet image fixtures.
