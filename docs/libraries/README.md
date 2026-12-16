@@ -36,3 +36,4 @@ The [Plan handoff](https://github.com/IzuLoom/Korda-Plan/blob/docs/headless-libr
 - [Publication boundaries, build contracts and native consumers](engineering.md)
 - [Context capacity and model usage](usage.md)
 - [MCP protocol, directory and gateway](mcp.md)
+- [ADK orchestration and Google Cloud adapter](adk.md)
