@@ -41,3 +41,4 @@ The [Plan handoff](https://github.com/IzuLoom/Korda-Plan/blob/docs/headless-libr
 - [Execution from approval to durable receipt](execution.md)
 - [Single-job execution on a host without Docker](ci.md)
 - [Connect explicit MCP tools to devices and controlled execution](mcp-bridges.md)
+- [Remote execution over an authenticated device](execution-device.md)
