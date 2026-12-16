@@ -73,3 +73,15 @@ Classify changed paths in `eng/ci/registry.py`. Structured references, graph
 edges, schema dependencies and deletion effects require executable validation.
 Ordinary prose may select zero checks. Follow the repository's strict
 [Temporary material rule](../AGENTS.md#temporary-material) for all experiments.
+
+## H1 headless Java libraries
+
+`docs/libraries/` contains one index, one [catalog](libraries/catalog.json)
+and one English Markdown packet per family. `engineering` and `qualification`
+are the shared rules. Each artifact section is keyed by its exact artifact ID.
+`usage` is shared by two artifacts and creates no extra runtime library.
+The catalog records the revision and SHA-256 of each scoped packet.
+Use the `next` PR base. The sole active H1 handoff lives in
+`Korda-Plan/ledger/libraries/handoff.md`. MXC-specific authority and
+history above do not carry over. Never commit upstream source, scratch output,
+validation reports or production code to this documentation batch.

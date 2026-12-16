@@ -121,3 +121,14 @@ def reference_registrations(root: Path) -> tuple[Registration, ...]:
 
 
 REGISTRATIONS += reference_registrations(Path(__file__).resolve().parents[2])
+
+
+# H1 library documents have one shared structural consumer in this repository.
+CHECKS["library-catalog"] = Check(("python3", "eng/ci/libraries.py"), ("jsonschema==4.23.0",))
+TYPES["library-catalog"] = DocumentType(("library-catalog",))
+REGISTRATIONS += (
+    Registration(("docs/libraries/*", "schemas/library-catalog-v1.schema.json"),
+                 ("library-catalog",)),
+)
+_ci = TYPES["ci-tooling"]
+TYPES["ci-tooling"] = DocumentType(_ci.checks, _ci.affects + ("library-catalog",))

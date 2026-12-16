@@ -172,3 +172,16 @@ real-Git negative tests.
 compiler. Its tests use small documents in real temporary Git repositories;
 missing rows, stale reverse links, wrong revisions, invalid Schemas, deletion,
 renames and multi-input check deduplication must fail/select exactly as specified.
+
+## H1 library checks
+
+`docs/libraries/*` and `schemas/library-catalog-v1.schema.json` select `library-catalog` once.
+The root overview and historical prose retain their existing classification.
+Changes to the validator, registry or self-tests run all checks.
+Run `python3 eng/ci/libraries.py` for this batch or `python3 eng/ci/run.py --all`
+for both batches. Use `origin/next` as the H1 PR base. Legacy MXC examples
+above describe the historical branch. These checks validate document integrity,
+coverage, ownership, release profiles and graph topology. They cannot establish
+runtime behavior or grant publication rights. Changes to a Markdown input must
+update its SHA-256 over the exact Git blob, the revision for a normative change
+and its consumers in the same checkpoint.

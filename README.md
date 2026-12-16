@@ -3,27 +3,25 @@
 Start with the [headless library design](docs/libraries/README.md) and [current phase](CURRENT-PHASE.md).
 Use one working PR per documentation repository targeting **`next`** only.
 English documentation and documentation CI are in scope. The earlier
-MXC records below remain available as a reference.
+MXC records remain available as a reference.
 
-## Historical Korda.Mxc design
+## Library work
 
-Korda.Mxc is a planned Java 25 SDK over Microsoft's MXC Rust engine and C ABI.
-It uses FFM, supports the ordinary JVM and GraalVM Native Image, and is intended
-for Maven distribution through the sole product coordinate
-`io.github.izuloom.korda:mxc`, with native resources selected inside one JAR.
-The acceptance profiles cover GNU/Linux x86_64, macOS arm64 and Windows x64.
+| Start | Use |
+| --- | --- |
+| [Library index](docs/libraries/README.md) | Select a family or review the dependency order. |
+| [Machine-readable catalog](docs/libraries/catalog.json) | Check ownership, public Maven edges and verification profiles. |
+| [Engineering](docs/libraries/engineering.md) | Build independent candidates and native consumers. |
+| [Cross-module qualification](docs/libraries/qualification.md) | Reproduce the host and failure cases. |
+| [Contributor rules](AGENTS.md) · [Policy](docs/documentation-standard.md) · [Checks](eng/ci/README.md) | Review changes and run documentation CI. |
 
-This branch contains research, specifications, and documentation infrastructure.
-It does not contain the production SDK, generated bindings, native binaries, or
-experimental source. Product implementation and publication are not authorized.
+Run `python3 eng/ci/run.py --all --install-dependencies` from this repository.
+Product test commands in the packets are future acceptance instructions.
 
-## Start here
+## MXC reference
 
-- [Current phase and evidence boundaries](CURRENT-PHASE.md)
-- [Contributor and branch rules](AGENTS.md)
-- [Documentation standard](docs/documentation-standard.md)
-- [MXC research and design index](docs/mxc/README.md)
-- [Pinned upstream and reference baselines](docs/mxc/research/baseline.md)
-- [Plan and canonical handoff](https://github.com/IzuLoom/Korda-Plan/blob/next/ledger/evidence/batches/Korda-Mxc-01/handoff.md)
+[MXC contracts](docs/mxc/README.md) · [Historical overview](https://github.com/IzuLoom/Korda-Design/blob/c6a797f9c6f91b7e78790d856831b00fc8565667/README.md) · [Historical phase](https://github.com/IzuLoom/Korda-Design/blob/c6a797f9c6f91b7e78790d856831b00fc8565667/CURRENT-PHASE.md)
 
-Historical scope. Active contributor instructions are above.
+The active baseline is the [published single JAR](https://repo.maven.apache.org/maven2/io/github/izuloom/korda/mxc/0.2.0/)
+with the maintainer-confirmed Linux x64, macOS arm64 and Windows x64 test history.
+Earlier branch names, open actions and authorization records belong to the original batch.

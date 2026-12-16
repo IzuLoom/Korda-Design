@@ -23,24 +23,35 @@ The existing input is [MXC 0.2.0](https://repo.maven.apache.org/maven2/io/github
 
 Use the repository wrapper and a Java 27 development toolchain. Preserve Java 25 consumer compatibility unless a contract specifies a lower floor. Make GraalVM Native Image a release gate for each eligible API and implementation through a separately compiled external consumer. JVM startup caches do not satisfy that gate. Host plugins are exercised by the real host and their output by a native consumer. Only an assembly requiring an AI runtime without official end-to-end native support can stay JVM-only. Keep the independent APIs and adapters native-testable.
 
-The [Plan handoff](https://github.com/IzuLoom/Korda-Plan/blob/docs/headless-libraries/ledger/libraries/handoff.md) tracks delivery. Its immutable Design input governs implementation after integration.
+The [Plan handoff](https://github.com/IzuLoom/Korda-Plan/pull/36) tracks delivery. Its immutable Design input governs implementation after integration.
 
-## Packets
+## Packet index
 
-- [Workspace leases and content references](workspace.md)
-- [Skills and agent runtime contracts](harness.md)
-- [Release verification and promotion](release.md)
-- [DOC-01 · Bounded extraction and durable source positions](documents.md)
-- [Enforce policy before admitting a process](sandbox.md)
-- [Device transport, registration and routing](device.md)
-- [Publication boundaries, build contracts and native consumers](engineering.md)
-- [Context capacity and model usage](usage.md)
-- [MCP protocol, directory and gateway](mcp.md)
-- [ADK orchestration and Google Cloud adapter](adk.md)
-- [SEARCH-01 · Versioned search over authorized chunks](search.md)
-- [Execution from approval to durable receipt](execution.md)
-- [Single-job execution on a host without Docker](ci.md)
-- [Connect explicit MCP tools to devices and controlled execution](mcp-bridges.md)
-- [Remote execution over an authenticated device](execution-device.md)
-- [Agent tool bridges and Spring assembly](harness-tools.md)
-- [Integration profiles and failure containment](qualification.md)
+| Family | Read | Coverage |
+| --- | --- | --- |
+| Build and release | [engineering](engineering.md) · [release](release.md) · [qualification](qualification.md) | Independent coordinates, verification, Gradle marker, BOM, external consumers |
+| Execution | [workspace](workspace.md) · [sandbox](sandbox.md) · [execution](execution.md) | Leases, MXC adapter, trusted and isolated launch, transfer and receipts |
+| Connectivity | [device](device.md) · [execution-device](execution-device.md) · [mcp](mcp.md) · [mcp-bridges](mcp-bridges.md) | WSS gateway, remote jobs, MCP client, server and adapters |
+| Agents | [harness](harness.md) · [usage](usage.md) · [adk](adk.md) · [harness-tools](harness-tools.md) | Skills, recovery, context and provider facts, model and tool adapters |
+| CI jobs | [ci](ci.md) | Single job executor and replaceable GitLab Runner driver |
+| Optional data | [documents](documents.md) · [search](search.md) | Versioned extraction, citations, indexes and retrieval |
+
+## Contract closure
+
+[Catalog](catalog.json) · 17 packets · 35 planned coordinates. The existing MXC artifact is an external input. Usage belongs to two artifacts and has one shared contract. The release plugin's marker accompanies its own implementation. The optional set contains the eight document/search artifacts and one BOM.
+
+For review, `reviewAfter` names the contracts whose decisions have to be fixed before finalizing a dependent specification. Start source inspection, negative vectors and host preparation immediately. Within a family, use per-artifact dependencies. Closing one group never requires waiting for unrelated work in the same row.
+
+| Review round | Contracts ready when their own inputs are fixed |
+| --- | --- |
+| 1 | [device](device.md) · [documents](documents.md) · [engineering](engineering.md) · [harness](harness.md) · [mcp](mcp.md) · [release](release.md) · [workspace](workspace.md) |
+| 2 | [sandbox](sandbox.md) · [search](search.md) · [usage](usage.md) |
+| 3 | [adk](adk.md) · [execution](execution.md) |
+| 4 | [ci](ci.md) · [execution-device](execution-device.md) · [harness-tools](harness-tools.md) · [mcp-bridges](mcp-bridges.md) |
+| 5 | [qualification](qualification.md) |
+
+## Evidence boundary
+
+The December 16 research scope maps chapters 1–2 and 11 to engineering, 3–4 to execution, 5–6 to connectivity, 7–8 to agents, 9–10 to CI and release, 12.2 to optional data, and 21–22 to qualification. Product screens, commercial domain logic, operations of the private deployment and mobile UI remain outside this set. Host-only transport and mobile compatibility checks appear in the device contract. Existing libraries are used directly for storage, observability and data operations where no new stable Korda contract is needed.
+
+Source and binary inspection, arithmetic checks, narrowly scoped mechanism probes and earlier maintainer evidence have different meanings. No new library, JVM consumer, Native Image application, live model or release has been built or qualified by these documentation changes.

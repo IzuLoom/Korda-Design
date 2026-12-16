@@ -1,0 +1,636 @@
+{
+  "schema": 1,
+  "mode": "design-only",
+  "group": "io.github.izuloom.korda",
+  "existing": {
+    "mxc": "0.2.0"
+  },
+  "contracts": [
+    {
+      "id": "engineering",
+      "revision": 1,
+      "reviewAfter": [],
+      "sha256": "039e0f5f48b5c3d350e284797df1a3e1fa24b6fafcd4cebb7395decde73ac1ea"
+    },
+    {
+      "id": "workspace",
+      "revision": 1,
+      "reviewAfter": [],
+      "sha256": "a536e0754b1a68741f5fb7339e6912c33e3e81ad0e80c7a99f3949ab164aae8a"
+    },
+    {
+      "id": "release",
+      "revision": 1,
+      "reviewAfter": [],
+      "sha256": "1c16148bc4fb35956d4f84f4c595e9dc92faff716891abc7d497d970ffd5ec2c"
+    },
+    {
+      "id": "sandbox",
+      "revision": 1,
+      "reviewAfter": [
+        "workspace"
+      ],
+      "sha256": "9dae9a1e216268dbfc0e9f3e6e40d44c5f003096feba207d262e603323a46a34"
+    },
+    {
+      "id": "execution",
+      "revision": 1,
+      "reviewAfter": [
+        "workspace",
+        "sandbox"
+      ],
+      "sha256": "2b2b3b0a7370d2c0aaf6e70bd6c36faeee95125d44adb3592e36c15307d60070"
+    },
+    {
+      "id": "ci",
+      "revision": 1,
+      "reviewAfter": [
+        "execution",
+        "sandbox"
+      ],
+      "sha256": "b7c61c01deeaaaed407596097790f61f471d708232813bc492e41badff59e625"
+    },
+    {
+      "id": "device",
+      "revision": 1,
+      "reviewAfter": [],
+      "sha256": "22a925680e14d4c3f227406fb304703c92687ba8aa82d17b2e53764df319ed9f"
+    },
+    {
+      "id": "execution-device",
+      "revision": 1,
+      "reviewAfter": [
+        "device",
+        "execution"
+      ],
+      "sha256": "7164974986e3533bb2625fa14a1adeb712c3e1eabe42e73687e4a449d0943651"
+    },
+    {
+      "id": "mcp",
+      "revision": 1,
+      "reviewAfter": [],
+      "sha256": "18130acd8de6131fce34c2d97f413d7d4e2a271ed6e2c11977871014a6b82682"
+    },
+    {
+      "id": "mcp-bridges",
+      "revision": 1,
+      "reviewAfter": [
+        "mcp",
+        "device",
+        "execution"
+      ],
+      "sha256": "04d068bc532b2740f4c8c6f9b48ba8efc7a9161762c5875e9e36a4ae0ecc3b14"
+    },
+    {
+      "id": "harness",
+      "revision": 1,
+      "reviewAfter": [],
+      "sha256": "cafa0d11f03682833f81b648194aef90c36877802724d2ec6326fe6c4e2f0ebb"
+    },
+    {
+      "id": "usage",
+      "revision": 1,
+      "reviewAfter": [
+        "harness"
+      ],
+      "sha256": "255cf545ba461551fa67b52c6b3241a906189c46a0bd048441ebb7c5e09dacb4"
+    },
+    {
+      "id": "adk",
+      "revision": 1,
+      "reviewAfter": [
+        "harness",
+        "usage"
+      ],
+      "sha256": "fee946402cceb6d2a32a009178657046413338abe87751fac29f652045ba9e77"
+    },
+    {
+      "id": "harness-tools",
+      "revision": 1,
+      "reviewAfter": [
+        "harness",
+        "execution",
+        "mcp",
+        "adk"
+      ],
+      "sha256": "e92244a57d21ad474e41086393c128048a9e55a6a199cacd4b811d082b1cb477"
+    },
+    {
+      "id": "documents",
+      "revision": 1,
+      "reviewAfter": [],
+      "sha256": "cb67ab3a5122cabb2e8651e6a207cc73e04ea45414d5519c920fed6a5d900bd8"
+    },
+    {
+      "id": "search",
+      "revision": 1,
+      "reviewAfter": [
+        "documents"
+      ],
+      "sha256": "50978f813121f65cb5a16a79475ae54fe59db704463488ff017d0cd6fce6976f"
+    },
+    {
+      "id": "qualification",
+      "revision": 1,
+      "reviewAfter": [
+        "engineering",
+        "release",
+        "execution-device",
+        "ci",
+        "mcp-bridges",
+        "harness-tools",
+        "search"
+      ],
+      "sha256": "3ce929ec4eeabfbe95604a7d23ab096c648cde6221b3529d32b23e67e99794f9"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "workspace",
+      "contracts": [
+        "workspace"
+      ],
+      "public": [],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "sandbox",
+      "contracts": [
+        "sandbox"
+      ],
+      "public": [
+        "workspace"
+      ],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "sandbox-mxc",
+      "contracts": [
+        "sandbox"
+      ],
+      "public": [
+        "workspace",
+        "sandbox",
+        "mxc"
+      ],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "execution-api",
+      "contracts": [
+        "execution"
+      ],
+      "public": [
+        "workspace"
+      ],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "execution-local",
+      "contracts": [
+        "execution"
+      ],
+      "public": [
+        "execution-api",
+        "workspace"
+      ],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "execution-sandbox",
+      "contracts": [
+        "execution"
+      ],
+      "public": [
+        "execution-api",
+        "workspace",
+        "sandbox"
+      ],
+      "acceptAlso": [
+        "sandbox-mxc"
+      ],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "device-contracts",
+      "contracts": [
+        "device"
+      ],
+      "public": [],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 17,
+      "activation": "standard"
+    },
+    {
+      "id": "device-client-jdk",
+      "contracts": [
+        "device"
+      ],
+      "public": [
+        "device-contracts"
+      ],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "device-spring-boot-starter",
+      "contracts": [
+        "device"
+      ],
+      "public": [
+        "device-contracts"
+      ],
+      "acceptAlso": [],
+      "profile": "spring-native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "execution-device",
+      "contracts": [
+        "execution-device"
+      ],
+      "public": [
+        "device-contracts",
+        "execution-api",
+        "workspace"
+      ],
+      "acceptAlso": [
+        "execution-sandbox",
+        "sandbox-mxc",
+        "device-client-jdk",
+        "device-spring-boot-starter"
+      ],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "mcp-core",
+      "contracts": [
+        "mcp"
+      ],
+      "public": [],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "mcp-client",
+      "contracts": [
+        "mcp"
+      ],
+      "public": [
+        "mcp-core"
+      ],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "mcp-server",
+      "contracts": [
+        "mcp"
+      ],
+      "public": [
+        "mcp-core"
+      ],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "mcp-device",
+      "contracts": [
+        "mcp-bridges"
+      ],
+      "public": [
+        "mcp-core",
+        "device-contracts"
+      ],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "mcp-execution",
+      "contracts": [
+        "mcp-bridges"
+      ],
+      "public": [
+        "mcp-core",
+        "execution-api",
+        "workspace"
+      ],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "skills",
+      "contracts": [
+        "harness"
+      ],
+      "public": [],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "harness-api",
+      "contracts": [
+        "harness",
+        "usage"
+      ],
+      "public": [],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "harness-adk",
+      "contracts": [
+        "adk",
+        "usage"
+      ],
+      "public": [
+        "harness-api",
+        "skills"
+      ],
+      "acceptAlso": [],
+      "profile": "ai-jvm",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "harness-mcp",
+      "contracts": [
+        "harness-tools"
+      ],
+      "public": [
+        "harness-api",
+        "mcp-client",
+        "mcp-core"
+      ],
+      "acceptAlso": [
+        "mcp-server"
+      ],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "harness-execution",
+      "contracts": [
+        "harness-tools"
+      ],
+      "public": [
+        "harness-api",
+        "execution-api",
+        "workspace"
+      ],
+      "acceptAlso": [
+        "execution-sandbox",
+        "sandbox-mxc"
+      ],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "harness-spring-boot-starter",
+      "contracts": [
+        "harness-tools"
+      ],
+      "public": [
+        "harness-api",
+        "harness-adk"
+      ],
+      "acceptAlso": [],
+      "profile": "ai-jvm",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "ci-executor",
+      "contracts": [
+        "ci"
+      ],
+      "public": [
+        "execution-api",
+        "execution-sandbox",
+        "sandbox",
+        "workspace"
+      ],
+      "acceptAlso": [
+        "sandbox-mxc"
+      ],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "ci-gitlab",
+      "contracts": [
+        "ci"
+      ],
+      "public": [
+        "ci-executor",
+        "sandbox-mxc",
+        "sandbox",
+        "execution-sandbox",
+        "workspace",
+        "execution-api"
+      ],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "standard"
+    },
+    {
+      "id": "release-verification",
+      "contracts": [
+        "release"
+      ],
+      "public": [],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 21,
+      "activation": "standard"
+    },
+    {
+      "id": "release-verification-junit",
+      "contracts": [
+        "release"
+      ],
+      "public": [
+        "release-verification"
+      ],
+      "acceptAlso": [],
+      "profile": "junit-native",
+      "release": 21,
+      "activation": "standard"
+    },
+    {
+      "id": "release-gradle-plugin",
+      "contracts": [
+        "release"
+      ],
+      "public": [
+        "release-verification"
+      ],
+      "acceptAlso": [
+        "release-verification-junit"
+      ],
+      "profile": "gradle-host",
+      "release": 21,
+      "activation": "standard"
+    },
+    {
+      "id": "documents-api",
+      "contracts": [
+        "documents"
+      ],
+      "public": [],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "on-demand"
+    },
+    {
+      "id": "documents-html",
+      "contracts": [
+        "documents"
+      ],
+      "public": [
+        "documents-api"
+      ],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "on-demand"
+    },
+    {
+      "id": "documents-pdf",
+      "contracts": [
+        "documents"
+      ],
+      "public": [
+        "documents-api"
+      ],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "on-demand"
+    },
+    {
+      "id": "documents-tika",
+      "contracts": [
+        "documents"
+      ],
+      "public": [
+        "documents-api"
+      ],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "on-demand"
+    },
+    {
+      "id": "search-api",
+      "contracts": [
+        "search"
+      ],
+      "public": [
+        "documents-api"
+      ],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "on-demand"
+    },
+    {
+      "id": "search-sqlite",
+      "contracts": [
+        "search"
+      ],
+      "public": [
+        "documents-api",
+        "search-api"
+      ],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "on-demand"
+    },
+    {
+      "id": "search-lucene",
+      "contracts": [
+        "search"
+      ],
+      "public": [
+        "documents-api",
+        "search-api"
+      ],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "on-demand"
+    },
+    {
+      "id": "search-pgvector",
+      "contracts": [
+        "search"
+      ],
+      "public": [
+        "documents-api",
+        "search-api"
+      ],
+      "acceptAlso": [],
+      "profile": "native",
+      "release": 25,
+      "activation": "on-demand"
+    },
+    {
+      "id": "bom",
+      "contracts": [
+        "engineering"
+      ],
+      "public": [
+        "workspace",
+        "execution-api"
+      ],
+      "acceptAlso": [],
+      "profile": "platform",
+      "release": null,
+      "activation": "on-demand"
+    }
+  ]
+}
