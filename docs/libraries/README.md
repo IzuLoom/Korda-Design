@@ -34,3 +34,4 @@ The [Plan handoff](https://github.com/IzuLoom/Korda-Plan/blob/docs/headless-libr
 - [Enforce policy before admitting a process](sandbox.md)
 - [Device transport, registration and routing](device.md)
 - [Publication boundaries, build contracts and native consumers](engineering.md)
+- [Context capacity and model usage](usage.md)
