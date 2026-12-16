@@ -160,6 +160,69 @@ def check_signatures(root, data, nodes):
             require(packages.setdefault(package, key) == key, f"split package {package}")
 
 
+def check_effects(text):
+    """Exhaust the documented one-effect abstraction, including loss before and after launch."""
+    import collections
+    samples = re.findall(r"^```json\n(.*?)^```$", text, re.M | re.S)
+    models = [json.loads(raw, object_pairs_hook=unique) for raw in samples]
+    selected = [m for m in models if isinstance(m, dict) and m.get("model") == "int-effect-1"]
+    require(len(selected) == 1, "missing or duplicate effect model")
+    steps = selected[0]["steps"]
+    expected = set("reserve approve consume submit admit launch record clean inspect finish "
+                   "revoke hostCrash drop targetCrash".split())
+    require(len(steps) == len(expected) and {s[0] for s in steps} == expected, "unexpected transitions")
+    rules = [(name, set(needs), set(denies), set(add), set(remove))
+             for name, needs, denies, add, remove in steps]
+    # Revocation also drops volatile rights. Require the independent authorization
+    # guard at each new crossing, even if that other defense masks a missing guard.
+    for name, _, denies, _, _ in rules:
+        if name in {"reserve", "approve", "consume", "submit", "admit", "launch", "finish"}:
+            require("revoked" in denies, f"missing revocation check at {name}")
+    initial = frozenset()
+    queue = collections.deque([(initial, ())])
+    visited = {initial}
+    fired = set()
+    proofs = set()
+    edges = 0
+    while queue:
+        state, trace = queue.popleft()
+        for name, needs, denies, add, remove in rules:
+            if not needs <= state or state & denies:
+                continue
+            after = (state | add) - remove
+            path = " -> ".join((*trace, name))
+            require(len(visited) <= 4096, "effect state bound")
+            for action, marker in (("consume", "intent"), ("submit", "sent"), ("launch", "launched")):
+                if name == action:
+                    require(marker not in state and marker in after, "repeated effect: " + path)
+                    require("revoked" not in state, "stale authorization: " + path)
+            for result, prerequisites in {
+                "approved": {"reserved"}, "intent": {"approved"}, "sent": {"intent"},
+                "targetIntent": {"sent"}, "launched": {"targetIntent"},
+                "receipt": {"launched"}, "projected": {"receipt"}, "cleaned": {"receipt"},
+                "accepted": {"projected", "cleaned"},
+            }.items():
+                require(result not in after or prerequisites <= after, "effect order: " + path)
+            require(not {"lostProof", "receipt"} <= after, "fabricated evidence: " + path)
+            require(not {"dropped", "targetIntent"} <= after, "redelivery: " + path)
+            require(not {"hostLost", "sendRight"} <= after, "send after restart: " + path)
+            require(not {"targetLost", "launchRight"} <= after, "launch after restart: " + path)
+            require(name != "finish" or "revoked" not in state, "revoked acceptance: " + path)
+            if "accepted" in after:
+                proofs.add("accepted")
+            if "lostProof" in after:
+                proofs.add("unknown-after" if "launched" in after else "unknown-before")
+            if "dropped" in after:
+                proofs.add("dropped")
+            fired.add(name)
+            edges += 1
+            if after not in visited:
+                visited.add(after)
+                queue.append((after, (*trace, name)))
+    require(fired == expected and len(proofs) == 4, "unreachable recovery or positive case")
+    return len(visited), edges
+
+
 def validate(root=ROOT):
     data = json.loads(read(root, AREA / (KIND + ".json")), object_pairs_hook=unique)
     schema = json.loads(read(root, "schemas/library-" + KIND + "-v1.schema.json"))
@@ -185,6 +248,9 @@ def validate(root=ROOT):
     require(seen == set(units), "unbound contract")
     waves({k: v["public"] + v["acceptAlso"] for k, v in nodes.items()}, external)
     check_signatures(root, data, nodes)
+    for name, doc in docs.items():
+        require(doc.count("\n## Implementation decisions\n") == 1, f"{name}: missing decisions")
+    require(check_effects(docs["qualification"]) == (54, 93), "review effect graph change")
     return data
 
 

@@ -108,3 +108,30 @@ class Libraries(unittest.TestCase):
         manifest.write_text(json.dumps(value))
         self.data["apiIndexSha256"] = lib.digest(manifest.read_bytes())
         self.reject()
+
+
+class EffectGraph(unittest.TestCase):
+    def setUp(self):
+        self.page = (ROOT / lib.AREA / "qualification.md").read_text()
+
+    def test_full_graph(self):
+        self.assertEqual((54, 93), lib.check_effects(self.page))
+
+    def test_mutations(self):
+        for token, altered in [
+            ('["launched"], ["launchRight"]', '["launched"], []'),
+            ('["projected","cleaned"], ["accepted"', '["projected"], ["accepted"'),
+            ('["receipt","lostProof"]', '["receipt"]'),
+            ('["hostLost"], ["sendRight"]', '["hostLost"], []'),
+            ('["revoked"], ["launched"]', '[], ["launched"]'),
+            ('["intent","revoked"]', '["revoked"]'),
+            ('"targetCrash"', '"unreviewed"'),
+        ]:
+            with self.subTest(token=token):
+                self.assertIn(token, self.page)
+                with self.assertRaises(ValueError):
+                    lib.check_effects(self.page.replace(token, altered))
+
+    def test_missing_model(self):
+        with self.assertRaises(ValueError):
+            lib.check_effects("")
