@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Complete prospective Korda.Mxc public API catalog",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "implementation_authorized",
+    "upstream_commit",
+    "semantic_policies",
+    "counts",
+    "symbols"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "implementation_authorized": {
+      "const": false
+    },
+    "upstream_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "semantic_policies": {
+      "type": "object",
+      "minProperties": 1
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "types",
+        "symbols"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "types": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "symbols": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "symbols": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "owner",
+          "kind",
+          "signature",
+          "semantic_policy",
+          "javadoc",
+          "specification",
+          "behavior",
+          "defaults",
+          "nullability",
+          "ownership",
+          "thread_safety",
+          "compatibility",
+          "parameters",
+          "returns",
+          "throws",
+          "static",
+          "compiler_generated",
+          "implementation_tasks",
+          "test_families",
+          "origin",
+          "source_ids",
+          "origin_rationale"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "type",
+              "method",
+              "constructor",
+              "enum_constant",
+              "constant"
+            ]
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 1
+          },
+          "semantic_policy": {
+            "type": "string",
+            "minLength": 1
+          },
+          "javadoc": {
+            "type": "string",
+            "minLength": 1
+          },
+          "specification": {
+            "type": "string",
+            "minLength": 1
+          },
+          "behavior": {
+            "type": "string",
+            "minLength": 1
+          },
+          "defaults": {
+            "type": "string",
+            "minLength": 1
+          },
+          "nullability": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ownership": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thread_safety": {
+            "type": "string",
+            "minLength": 1
+          },
+          "compatibility": {
+            "type": "string",
+            "minLength": 1
+          },
+          "origin": {
+            "enum": [
+              "upstream_mapped",
+              "sdk_owned"
+            ]
+          },
+          "origin_rationale": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parameters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "type",
+                "name",
+                "doc"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "doc": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "returns": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "throws": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          },
+          "static": {
+            "type": "boolean"
+          },
+          "compiler_generated": {
+            "type": "boolean"
+          },
+          "implementation_tasks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "test_families": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "source_ids": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "manifest",
+                "id"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "manifest": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": true
+}

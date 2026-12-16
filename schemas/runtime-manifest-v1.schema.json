@@ -1,0 +1,309 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/IzuLoom/Korda-Design/raw/mxc/schemas/runtime-manifest-v1.schema.json",
+  "title": "Korda.Mxc native runtime manifest, format revision 1",
+  "description": "Unreleased candidate format for a runtime embedded in the single product JAR. runtimeId is an internal platform key, not a Maven classifier. Validating this schema does not validate any native binary or authorize publication.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "sdkVersion",
+    "nativeVersion",
+    "upstreamCommit",
+    "runtimeId",
+    "targetTriple",
+    "libc",
+    "abiManifestSha256",
+    "nativeFeatures",
+    "files",
+    "systemDependencies",
+    "licenses"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "sdkVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "nativeVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "upstreamCommit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "runtimeId": {
+      "enum": [
+        "linux-x86_64",
+        "macos-aarch64",
+        "windows-x86_64"
+      ]
+    },
+    "targetTriple": {
+      "enum": [
+        "x86_64-unknown-linux-gnu",
+        "aarch64-apple-darwin",
+        "x86_64-pc-windows-msvc"
+      ]
+    },
+    "libc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "family",
+        "minimumVersion"
+      ],
+      "properties": {
+        "family": {
+          "enum": [
+            "glibc",
+            "libSystem",
+            "win32"
+          ]
+        },
+        "minimumVersion": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+(?:\\.[0-9]+)?$"
+        }
+      }
+    },
+    "abiManifestSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "nativeFeatures": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+        "not": {
+          "enum": [
+            "test-support",
+            "dotnetsdk"
+          ]
+        }
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "role",
+          "sha256",
+          "executable"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 512,
+            "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*$"
+          },
+          "role": {
+            "enum": [
+              "shared-library",
+              "helper",
+              "notice"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "executable": {
+            "type": "boolean"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "role": {
+                  "const": "helper"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "executable": {
+                  "const": true
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "executable": {
+                  "const": false
+                }
+              }
+            }
+          }
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "systemDependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "backend",
+          "component",
+          "requirement",
+          "probe"
+        ],
+        "properties": {
+          "backend": {
+            "enum": [
+              "runtime",
+              "bubblewrap",
+              "lxc"
+            ]
+          },
+          "component": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "requirement": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "probe": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_.-]*$"
+          }
+        }
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "licenses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "component",
+          "version",
+          "licenseExpression",
+          "noticePath",
+          "sourceUrl"
+        ],
+        "properties": {
+          "component": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "licenseExpression": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "noticePath": {
+            "type": "string",
+            "maxLength": 512,
+            "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*$"
+          },
+          "sourceUrl": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://",
+            "maxLength": 2048
+          }
+        }
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "runtimeId": {
+            "const": "linux-x86_64"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "targetTriple": {
+            "const": "x86_64-unknown-linux-gnu"
+          },
+          "libc": {
+            "properties": {
+              "family": {
+                "const": "glibc"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "runtimeId": {
+            "const": "macos-aarch64"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "targetTriple": {
+            "const": "aarch64-apple-darwin"
+          },
+          "libc": {
+            "properties": {
+              "family": {
+                "const": "libSystem"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "runtimeId": {
+            "const": "windows-x86_64"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "targetTriple": {
+            "const": "x86_64-pc-windows-msvc"
+          },
+          "libc": {
+            "properties": {
+              "family": {
+                "const": "win32"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "implementation_authorized": false,
+  "contracts": [
+    {
+      "id": "MXC-C01",
+      "version": 3,
+      "title": "Architecture and public Java API",
+      "status": "candidate",
+      "evidence": [
+        "source_audited",
+        "consumer_compiled",
+        "not_run"
+      ],
+      "spec_path": "docs/mxc/contracts/MXC-C01-architecture-api.md",
+      "dependencies": []
+    },
+    {
+      "id": "MXC-C02",
+      "version": 4,
+      "title": "Native ABI, generated bindings and library loading",
+      "status": "candidate",
+      "evidence": [
+        "source_audited",
+        "mechanism_verified",
+        "consumer_compiled",
+        "not_run"
+      ],
+      "spec_path": "docs/mxc/contracts/MXC-C02-abi-binding-loader.md",
+      "dependencies": [
+        {
+          "id": "MXC-C01",
+          "version": 3
+        }
+      ]
+    },
+    {
+      "id": "MXC-C03",
+      "version": 2,
+      "title": "Ownership, async cancellation and bounded IO",
+      "status": "candidate",
+      "evidence": [
+        "source_audited",
+        "mechanism_verified",
+        "consumer_compiled",
+        "not_run"
+      ],
+      "spec_path": "docs/mxc/contracts/MXC-C03-ownership-async-io.md",
+      "dependencies": [
+        {
+          "id": "MXC-C01",
+          "version": 3
+        },
+        {
+          "id": "MXC-C02",
+          "version": 4
+        }
+      ]
+    },
+    {
+      "id": "MXC-C04",
+      "version": 4,
+      "title": "Exact Schema mapping and Linux security",
+      "status": "candidate",
+      "evidence": [
+        "source_audited",
+        "mechanism_verified",
+        "consumer_compiled",
+        "not_run"
+      ],
+      "spec_path": "docs/mxc/contracts/MXC-C04-schema-security-linux.md",
+      "dependencies": [
+        {
+          "id": "MXC-C01",
+          "version": 3
+        }
+      ]
+    },
+    {
+      "id": "MXC-C05",
+      "version": 5,
+      "title": "GraalVM Native Image and automatic FFM configuration",
+      "status": "candidate",
+      "evidence": [
+        "source_audited",
+        "mechanism_verified",
+        "consumer_compiled",
+        "not_run"
+      ],
+      "spec_path": "docs/mxc/contracts/MXC-C05-native-image.md",
+      "dependencies": [
+        {
+          "id": "MXC-C02",
+          "version": 4
+        },
+        {
+          "id": "MXC-C03",
+          "version": 2
+        },
+        {
+          "id": "MXC-C04",
+          "version": 4
+        }
+      ]
+    },
+    {
+      "id": "MXC-C06",
+      "version": 7,
+      "title": "Single Maven artifact, internal runtime bundles and release acceptance",
+      "status": "candidate",
+      "evidence": [
+        "source_audited",
+        "mechanism_verified",
+        "consumer_compiled",
+        "not_run"
+      ],
+      "spec_path": "docs/mxc/contracts/MXC-C06-maven-distribution.md",
+      "dependencies": [
+        {
+          "id": "MXC-C02",
+          "version": 4
+        },
+        {
+          "id": "MXC-C05",
+          "version": 5
+        }
+      ]
+    },
+    {
+      "id": "MXC-C07",
+      "version": 7,
+      "title": "Testing, resource costs and product CI",
+      "status": "candidate",
+      "evidence": [
+        "source_audited",
+        "not_run"
+      ],
+      "spec_path": "docs/mxc/contracts/MXC-C07-testing-product-ci.md",
+      "dependencies": [
+        {
+          "id": "MXC-C01",
+          "version": 3
+        },
+        {
+          "id": "MXC-C02",
+          "version": 4
+        },
+        {
+          "id": "MXC-C03",
+          "version": 2
+        },
+        {
+          "id": "MXC-C04",
+          "version": 4
+        },
+        {
+          "id": "MXC-C05",
+          "version": 5
+        },
+        {
+          "id": "MXC-C06",
+          "version": 7
+        }
+      ]
+    }
+  ]
+}

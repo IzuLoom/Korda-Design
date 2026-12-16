@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/IzuLoom/Korda-Design/raw/mxc/schemas/expected-runtimes-v1.schema.json",
+  "title": "Korda.Mxc single-artifact runtime trust audit catalog",
+  "description": "The internal runtimeId keys identify bundles embedded in the same product JAR, not Maven classifiers. The corresponding generated Java constants are the loader authority; this audit resource does not establish trust by itself.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "sdkVersion",
+    "nativeVersion",
+    "upstreamCommit",
+    "abiManifestSha256",
+    "runtimes"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "sdkVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "nativeVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "upstreamCommit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "abiManifestSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "runtimes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "linux-x86_64": {
+          "$ref": "#/$defs/trustEntry"
+        },
+        "macos-aarch64": {
+          "$ref": "#/$defs/trustEntry"
+        },
+        "windows-x86_64": {
+          "$ref": "#/$defs/trustEntry"
+        }
+      },
+      "minProperties": 1
+    }
+  },
+  "$defs": {
+    "trustEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manifestSha256"
+      ],
+      "properties": {
+        "manifestSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}
