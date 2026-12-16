@@ -265,22 +265,24 @@
     },
     {
       "artifact": "execution-device",
-      "revision": 1,
-      "sha256": "b68a26a19cbba5a6c04df5949264e4de2ffa4e85d7e274213ea1aa9ced6704de",
+      "revision": 2,
+      "sha256": "7d8cddf2368c9984aed75751d0fb616a4c34d195c79ccb0170dfe47a994db1c4",
       "topLevel": [
         "io.github.izuloom.korda.execution.device.DeviceExecutionEndpoint",
         "io.github.izuloom.korda.execution.device.DocumentRef",
         "io.github.izuloom.korda.execution.device.Exchange",
         "io.github.izuloom.korda.execution.device.GrantResolver",
         "io.github.izuloom.korda.execution.device.ReceiptSender",
+        "io.github.izuloom.korda.execution.device.RecoveryPosition",
         "io.github.izuloom.korda.execution.device.RemoteExecution",
         "io.github.izuloom.korda.execution.device.Route",
         "io.github.izuloom.korda.execution.device.RoutePage",
-        "io.github.izuloom.korda.execution.device.RouteStore"
+        "io.github.izuloom.korda.execution.device.RouteStore",
+        "io.github.izuloom.korda.execution.device.WriterLease"
       ],
-      "classCount": 9,
-      "publicMemberCount": 59,
-      "abiSha256": "83469f6632a06b931dd0e6e73172b18b84609812187c5fc1ec6675df1529c7f4"
+      "classCount": 11,
+      "publicMemberCount": 74,
+      "abiSha256": "28ec9a290813d46494422d068a434363e08f4fed524f19d351b74736acdfd868"
     },
     {
       "artifact": "mcp-core",

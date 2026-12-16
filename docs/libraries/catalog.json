@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "apiIndexSha256": "f191843a612ca733bc6a6116cbfde9c19722fa70147b7c52127809ec8247b828",
+  "apiIndexSha256": "fdf7f077ea5c95012e1992502dae87115c7c51bd6f37058e9771c66ae98d79e4",
   "mode": "design-only",
   "group": "io.github.izuloom.korda",
   "existing": {
@@ -59,12 +59,12 @@
     },
     {
       "id": "execution-device",
-      "revision": 2,
+      "revision": 3,
       "reviewAfter": [
         "device",
         "execution"
       ],
-      "sha256": "1ecb3c94013882287063cd8ad5b9d23c753c4cfa3e06e6e9e9151b636f4e8394"
+      "sha256": "ffc68d24a414417b8e2f854f9c4e09ceb1827fee923c3740c673af063f4f20b5"
     },
     {
       "id": "mcp",

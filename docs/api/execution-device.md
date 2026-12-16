@@ -1,6 +1,6 @@
 # execution-device public Java declarations
 
-EXD-C01 revision 1 · `io.github.izuloom.korda:execution-device:0.1.0` · Java 25 baseline · execution wire v1.
+EXD-C01 revision 2 · `io.github.izuloom.korda:execution-device:0.1.0` · Java 25 baseline · execution wire v1.
 
 Each unit is a declaration specimen only. The descriptions are Javadoc obligations for each listed member, including canonical record constructors and accessors. The only other public Korda types are imported from the exact 0.1.0 releases of workspace, execution-api and device-contracts. Domain-specific CallContext, CancelAck, Observation and ExecutionException always come from execution-api. Jackson Core 3.3.0 is private. No implementation types, credentials, file paths or remote exception classes cross these signatures.
 
@@ -44,7 +44,7 @@ Verification · EXD-01, EXD-03 through EXD-08, EXD-10 through EXD-13.
 
 ## DeviceExecutionEndpoint
 
-Borrow a single authenticated self identity, restricted executor, approvals, journal, evidence and transfer services, scoped stores, policy, sender, clock and worker executor. Host must attest that the executor and journal reference the same target and launch authority. bind registers all ten EXD-C01 method descriptors once on the startup thread before Services freezes. Fail startup on collision and discard the unexposed table. recover reads the next stable page of unresolved routes and outbox entries, limit 1…256 total, returning the number examined. Use the execution journal for facts and replay identical delivery bytes only. No launch, input write or approval in recovery. Serialize overlapping sweeps by joining the active sweep, then resume at the next cursor. The two close operations follow the same ownership and idempotency contract as RemoteExecution. A bound handler called after closure rejects admission.
+Borrow a single authenticated self identity, restricted executor, approvals, journal, evidence and transfer services, scoped stores, policy, sender, clock and worker executor. Host must attest that the executor and journal reference the same target and launch authority. bind registers all nine EXD-C01 method descriptors once on the startup thread before Services freezes. Fail startup on collision and discard the unexposed table. recover reads the next stable page of unresolved routes and outbox entries, limit 1…256 total, returning the number examined. Use the execution journal for facts and replay identical delivery bytes only. No launch, input write or approval in recovery. Serialize distinct recovery calls in arrival order, each with its own budget. Continue both persisted keysets and alternate the preferred lane after each examined row, including limit 1. Bound a missing receipt reply and durably defer it. The two close operations follow the same ownership and idempotency contract as RemoteExecution. A bound handler called after closure rejects admission.
 
 ```java
 package io.github.izuloom.korda.execution.device;
@@ -80,7 +80,7 @@ Verification · EXD-01 through EXD-09, EXD-12.
 
 ## GrantResolver
 
-tenant returns the verified tenant of a live authority. approved retrieves the complete immutable existing approval and never creates consent. issue returns an opaque reference for an exact operation ID from the ten-entry method table, endpoint, input SHA-256, host identity, call key and expiry. resolve verifies those facts, current epoch, trace and trusted forwarded principal, then returns an attenuated execution context. A narrowed deadline is the minimum of live host, grant and operation limits. confirmRestricted attests the exact service, endpoint and live sandbox capability before plan and immediately before submit. False or absence of proof produces ISOLATION_UNAVAILABLE before a launch. Never build authority from peer fields alone.
+tenant returns the verified tenant of a live authority. approved retrieves the complete immutable existing approval and never creates consent. issue returns an opaque reference for an exact operation ID from the nine-entry method table, endpoint, input SHA-256, host identity, call key and expiry. resolve verifies those facts, current epoch, trace and trusted forwarded principal, then returns an attenuated execution context. A narrowed deadline is the minimum of live host, grant and operation limits. confirmRestricted attests the exact service, endpoint and live sandbox capability before plan and immediately before submit. False or absence of proof produces ISOLATION_UNAVAILABLE before a launch. Never build authority from peer fields alone. watchWriter atomically verifies and subscribes to the authenticated submit connection and grant while the InvocationContext is live. Return a separate loss signal tied to the exact execution, subject, endpoint and connection epoch, without retaining invocation callbacks. Fail closed on a missing watcher.
 
 ```java
 package io.github.izuloom.korda.execution.device;
@@ -89,6 +89,7 @@ import io.github.izuloom.korda.device.Endpoint;
 import io.github.izuloom.korda.device.InvocationContext;
 import io.github.izuloom.korda.execution.ApprovedPlan;
 import io.github.izuloom.korda.execution.CallContext;
+import io.github.izuloom.korda.execution.ExecutionId;
 import io.github.izuloom.korda.execution.ExecutionService;
 import java.util.concurrent.CompletionStage;
 
@@ -99,12 +100,32 @@ public interface GrantResolver {
                                   CallContext authority);
     CompletionStage<CallContext> resolve(String operation, InvocationContext invocation,
                                          String inputDigest);
+    CompletionStage<WriterLease> watchWriter(InvocationContext invocation, ExecutionId id,
+                                              CallContext context);
     CompletionStage<Boolean> confirmRestricted(Endpoint target, ExecutionService service,
                                                CallContext context);
 }
 ```
 
-Verification · EXD-02, EXD-04, EXD-05, EXD-08, EXD-10.
+Verification · EXD-02, EXD-04, EXD-05, EXD-08, EXD-10, EXD-V07.
+
+## WriterLease
+
+The worker owns this single-use observation of a live writer binding. active is an immediate monotone flag, false by the time loss is signalled. lost returns the same non-cancellable observation of disconnect, owner replacement, lease expiry, revoked authority, failure of the watcher or close, including loss before subscription. An exceptional completion also seals input. close is idempotent and unregisters this watcher only. Closing never closes the transport or invokes process cancellation.
+
+```java
+package io.github.izuloom.korda.execution.device;
+
+import java.util.concurrent.CompletionStage;
+
+public interface WriterLease extends AutoCloseable {
+    boolean active();
+    CompletionStage<Void> lost();
+    @Override void close();
+}
+```
+
+Verification · EXD-V03, EXD-V07.
 
 ## Route
 
@@ -126,12 +147,14 @@ Verification · EXD-03, EXD-04, EXD-05, EXD-09.
 
 ## RouteStore
 
-Authenticate and scope each store instance to one tenant. get and forPlan use unique execution and plan indexes and return empty for absent authorized records, never for an authority outage. compareAndSet persists both indexes atomically. Insert only with expected=0 and revision=1. Update only with a matching revision and next revision exactly one greater, preserving immutable identity. Return false for a concurrent writer, reread before deciding. Reject incompatible identity or plan reuse with IDEMPOTENCY_CONFLICT. pending starts with Optional.empty(), limit 1…256. Read a stable recovery snapshot ordered by unsigned UTF-8 execution ID and recheck freshness before acting on each row.
+Authenticate and scope each store instance to one tenant. get and forPlan use unique execution and plan indexes and return empty for absent authorized records, never for an authority outage. compareAndSet persists both indexes atomically. Insert only with expected=0 and revision=1. Update only with a matching revision and next revision exactly one greater, preserving immutable identity. Return false for a concurrent writer, reread before deciding. Reject incompatible identity or plan reuse with IDEMPOTENCY_CONFLICT. pending starts with Optional.empty(), limit 1…256. Scan the fixed insertion ceiling by unsigned UTF-8 execution ID. Recheck freshness before acting on each row. receipt reauthorizes read on the bound route and returns an exact positive revision from the committed coordinator inbox at or below its contiguous watermark. Return empty only if that authorized revision has yet to commit contiguously. A denied, expired, corrupt, pruned or unavailable read fails explicitly. recovery reads the authoritative worker checkpoint. advance compares its revision and writes the next revision exactly one greater. CAS loss returns false and requires a fresh read. Bind each worker checkpoint to the tenant, exact target tuple and journal partition.
 
 ```java
 package io.github.izuloom.korda.execution.device;
 
+import io.github.izuloom.korda.execution.CallContext;
 import io.github.izuloom.korda.execution.ExecutionId;
+import io.github.izuloom.korda.execution.ExecutionReceipt;
 import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 
@@ -140,14 +163,33 @@ public interface RouteStore {
     CompletionStage<Optional<Route>> forPlan(String planId);
     CompletionStage<Boolean> compareAndSet(long expectedRevision, Route next);
     CompletionStage<RoutePage> pending(Optional<String> cursor, int limit);
+    CompletionStage<Optional<ExecutionReceipt>> receipt(ExecutionId id, long revision,
+                                                         CallContext context);
+    CompletionStage<RecoveryPosition> recovery();
+    CompletionStage<Boolean> advance(long expectedRevision, RecoveryPosition next);
 }
 ```
 
-Verification · EXD-04, EXD-05, EXD-06, EXD-09.
+Verification · EXD-04, EXD-05, EXD-06, EXD-09, EXD-V04, EXD-V11, EXD-V12.
+
+## RecoveryPosition
+
+Worker checkpoint independent of route and receipt revisions. Start at revision 0, both continuations empty and outboxFirst=false. A present routeNext continues RouteStore.pending. A present outboxNext continues ExecutionJournal.outbox. Neither token confers authority. Require nonnegative revisions, nonempty canonical unpadded base64url tokens when present and an immutable copy of both positions. outboxFirst selects the next preferred lane.
+
+```java
+package io.github.izuloom.korda.execution.device;
+
+import java.util.Optional;
+
+public record RecoveryPosition(long revision, Optional<String> routeNext,
+                               Optional<String> outboxNext, boolean outboxFirst) {}
+```
+
+Verification · EXD-V04, EXD-V11, EXD-V12.
 
 ## RoutePage
 
-Snapshot 0…limit routes in strict key order. A missing next cursor ends the sweep. Bind the cursor to tenant and snapshot. On invalidation restart from the beginning, deduplicating completed evidence and retaining all unresolved entries.
+Return 0…limit routes in strict key order up to the initial insertion ceiling. A missing next cursor ends the sweep. Bind next to tenant, target partition, ceiling and the last returned key. Resume across restart and arbitrarily slow sweeps. A corrupted token fails explicitly and needs an audited checkpoint reset.
 
 ```java
 package io.github.izuloom.korda.execution.device;
@@ -200,7 +242,7 @@ Verification · EXD-02, EXD-08, EXD-10 through EXD-13.
 
 ## ReceiptSender
 
-Deliver one immutable DEV-C01 receipt to the configured authenticated receiver. The receiver verifies identity, route and both digest layers before durable inbox commit. Return a committed contiguous prefix only. A retry retains stream ID, sequence, receipt ID, revision and exact bytes. The worker owns acknowledgement validation and execution journal compaction. A failed or mismatched Ack never advances the local watermark.
+Deliver one immutable DEV-C01 receipt to the configured authenticated receiver. The receiver verifies identity, route and both digest layers before durable inbox commit. Return a committed contiguous prefix only. A retry retains stream ID, sequence, receipt ID, revision and exact bytes. The worker owns acknowledgement validation and execution journal compaction. A failed or mismatched Ack never advances the local watermark. Bound transport resources and abandon the wait within 5 s. An uncertain send can be redelivered with the same bytes.
 
 ```java
 package io.github.izuloom.korda.execution.device;
@@ -225,9 +267,9 @@ Do not redeclare inherited execution-api signatures with local mirror types. The
 | `ExecutionService.plan` | Compare endpoint, workspace, execution digest and SANDBOX_REQUIRED before dispatch. Persist an eligible decision and the original epoch before permitting submit. A denial creates no usable route. | EXD-01, EXD-02, EXD-04 |
 | `submit` | Read the host approval by plan ID. Require equal scope, target, epoch, policy, evidence, expiry and authorized subject. After admission attach the existing ID. Never resubmit on transport loss. | EXD-03, EXD-04, EXD-05 |
 | `inspect`, `reconcile` | Bind query and reconcile to the original execution. Require read permission and emit no effect. Retain UNKNOWN when the target cannot corroborate a result. | EXD-05, EXD-09 |
-| `attach`, `ExecutionHandle.events` | Honor the exact opaque cursor floor, 1…64 events per page, positive demand and one subscriber. On cursor loss require snapshot recovery. Detach never stops work. | EXD-06 |
+| `attach`, `ExecutionHandle.events` | Send the immutable floor and current after separately. Require target-side resolution, 1…64 events per page, positive demand and one subscriber. On cursor loss require snapshot recovery. Detach never stops work. | EXD-06 |
 | `cancel` | Send one separately authorized cancel with the execution reason and grace. Preserve the execution cancellation status and actual result. No transport CancelAck conversion. | EXD-07 |
-| `ExecutionHandle.id`, `completion` | Expose the original ID and first durable authorized receipt. Poll at 250 ms doubling to 5 s. Unresolvable loss terminates the waiter with UNKNOWN only. | EXD-03, EXD-05, EXD-09 |
+| `ExecutionHandle.id`, `completion` | Expose the original ID and authorized receipt revision 1 via query or RouteStore.receipt. Poll at 250 ms doubling to 5 s. Unresolvable loss terminates the waiter with UNKNOWN only. | EXD-03, EXD-05, EXD-09 |
 | `write`, `closeInput` | Permit only the original live writer. Confirm sequence and exact position. Ambiguous flush seals the writer and yields INPUT_UNKNOWN. EOF after a settled write is idempotent. | EXD-08 |
 | `OutputReader.read` | Use the output operation with exact channel, offset, maxBytes and fresh permissions. Respect raw-output policy and truncation. | EXD-03, EXD-10 |
 | `TransferService.begin, putPart, status, commit, abort` | HTTPS only. Enforce 4 MiB parts, exact final remainder and length, full SHA-256 verification, then atomic publication. Abort cannot remove committed bytes. | EXD-11, EXD-12 |

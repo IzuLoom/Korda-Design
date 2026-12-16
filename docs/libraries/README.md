@@ -1,6 +1,6 @@
 # Independently consumable Java libraries
 
-[Public Java signatures](../api/README.md) · 34 artifacts, 581 public top-level types and the checkable ABI inventory.
+[Public Java signatures](../api/README.md) · 34 artifacts, 583 public top-level types and the checkable ABI inventory.
 
 Revision 1 · Candidate contracts · Headless batch H1 · 2026-12-16
 
