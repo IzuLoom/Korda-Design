@@ -40,3 +40,4 @@ The [Plan handoff](https://github.com/IzuLoom/Korda-Plan/blob/docs/headless-libr
 - [SEARCH-01 · Versioned search over authorized chunks](search.md)
 - [Execution from approval to durable receipt](execution.md)
 - [Single-job execution on a host without Docker](ci.md)
+- [Connect explicit MCP tools to devices and controlled execution](mcp-bridges.md)
