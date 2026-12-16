@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "apiIndexSha256": "8caa11b4736de9c3991f152eaa55b4e5f4589946627a5e7613fa01cf56d89269",
+  "apiIndexSha256": "c6069673a27279ad64f96a93df9ad58650659fc915b84cdae483ea595727591d",
   "mode": "design-only",
   "group": "io.github.izuloom.korda",
   "existing": {
@@ -86,7 +86,7 @@
       "id": "harness",
       "revision": 4,
       "reviewAfter": [],
-      "sha256": "c4db190acc0e1ae5c7764192d303b0c5f9b6c8dd964b677f916c60d760a32f1b"
+      "sha256": "7e4d95b375df2f95bb7696167a1a79057ea375b509c9222607a2f18ecb56c3e8"
     },
     {
       "id": "usage",
@@ -103,18 +103,18 @@
         "harness",
         "usage"
       ],
-      "sha256": "b0b1a421bfb2861de646fe739a048c175f97f7e3857c43914a3b088d477bf4ac"
+      "sha256": "ef9c16b05d97291c52298deb384511edd5e568a54b077d3e25b6abc092b2fc1f"
     },
     {
       "id": "harness-tools",
-      "revision": 3,
+      "revision": 4,
       "reviewAfter": [
         "harness",
         "execution",
         "mcp",
         "adk"
       ],
-      "sha256": "1a4e8b44c9978a675d6299d151e0e7bbe4db39967d1b2de4d0e20883c8c438f3"
+      "sha256": "4f715de930e30de9d40066566745d65c94566d5e232881302120101b93e527ca"
     },
     {
       "id": "documents",

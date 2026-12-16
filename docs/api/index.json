@@ -650,8 +650,8 @@
     },
     {
       "artifact": "harness-mcp",
-      "revision": 1,
-      "sha256": "49c60caa70ba0cd61ab23c78aa50d1de14c2226a8a0d970cfc6e0acf82110c50",
+      "revision": 2,
+      "sha256": "691dfb1ee7242971dd13e421acc2af94212d13ecf96588dc18ff746139931044",
       "topLevel": [
         "io.github.izuloom.korda.harness.mcp.McpBinding",
         "io.github.izuloom.korda.harness.mcp.McpGrantGate",
@@ -659,13 +659,13 @@
         "io.github.izuloom.korda.harness.mcp.McpTools"
       ],
       "classCount": 4,
-      "publicMemberCount": 22,
-      "abiSha256": "59804955c2cb926d9a3ef2997bb2bf301dc7c2694d8c5cbb828685f568ead1a4"
+      "publicMemberCount": 23,
+      "abiSha256": "91111fac365ea0e0f0a59209516ad96572a40d22a90361e509f445f67507fd07"
     },
     {
       "artifact": "harness-execution",
-      "revision": 1,
-      "sha256": "56f64d75887796719127997d65e37b16e69e2e11403355ea000b3f4a2b6bd062",
+      "revision": 2,
+      "sha256": "682c86320acb462174ce6b871ce4d1c83f4308d565726d63c345359fa3ec1340",
       "topLevel": [
         "io.github.izuloom.korda.harness.execution.ExecutionBinding",
         "io.github.izuloom.korda.harness.execution.ExecutionTemplate",
@@ -677,13 +677,13 @@
         "io.github.izuloom.korda.harness.execution.PreparedExecution"
       ],
       "classCount": 8,
-      "publicMemberCount": 41,
-      "abiSha256": "248b351a6dfa3fb41285e16a2d9a543ad63cff67fdd28900952d921698543524"
+      "publicMemberCount": 42,
+      "abiSha256": "1c0a5650ec55b20f4a8520b37f92de92162d16042a0ee4fb25c07b3538a54bb3"
     },
     {
       "artifact": "harness-spring-boot-starter",
-      "revision": 1,
-      "sha256": "e635fb83b826f53e04f1c09a2b91d29790baade9d7acd1bdf01f4481969c54fa",
+      "revision": 2,
+      "sha256": "61080f53c86774c9636fdb045b92b3bf244fe90c2ff1a5db123d02278681116a",
       "topLevel": [
         "io.github.izuloom.korda.harness.spring.HarnessAutoConfiguration",
         "io.github.izuloom.korda.harness.spring.HarnessProperties"

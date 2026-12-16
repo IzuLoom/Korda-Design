@@ -24,8 +24,8 @@ Use one Markdown declaration per Java compilation unit. Method bodies that only 
 | [skills](skills.md) | [harness](../libraries/harness.md#skills) | 25 | 15 | 15 | 102 |
 | [harness-api](harness-api.md) | [harness](../libraries/harness.md#harness-api) · [usage](../libraries/usage.md#harness-api) | 25 | 185 | 218 | 1736 |
 | [harness-adk](harness-adk.md) | [adk](../libraries/adk.md#harness-adk) · [usage](../libraries/usage.md#harness-adk) | 25 | 26 | 26 | 217 |
-| [harness-mcp](harness-mcp.md) | [harness-tools](../libraries/harness-tools.md#harness-mcp) | 25 | 4 | 4 | 22 |
-| [harness-execution](harness-execution.md) | [harness-tools](../libraries/harness-tools.md#harness-execution) | 25 | 8 | 8 | 41 |
+| [harness-mcp](harness-mcp.md) | [harness-tools](../libraries/harness-tools.md#harness-mcp) | 25 | 4 | 4 | 23 |
+| [harness-execution](harness-execution.md) | [harness-tools](../libraries/harness-tools.md#harness-execution) | 25 | 8 | 8 | 42 |
 | [harness-spring-boot-starter](harness-spring-boot-starter.md) | [harness-tools](../libraries/harness-tools.md#harness-spring-boot-starter) | 25 | 2 | 2 | 17 |
 | [ci-executor](ci-executor.md) | [ci](../libraries/ci.md#ci-executor) | 25 | 26 | 26 | 202 |
 | [ci-gitlab](ci-gitlab.md) | [ci](../libraries/ci.md#ci-gitlab) | 25 | 4 | 4 | 19 |
@@ -43,7 +43,7 @@ Use one Markdown declaration per Java compilation unit. Method bodies that only 
 
 ## Contract verification
 
-[index.json](index.json) is the maintained type ownership and fingerprint manifest. Each `sha256` hashes the exact UTF-8 Markdown blob. The `topLevel` list is sorted by fully qualified name. The `abiSha256` input consists of the public declaration listing from JDK 27.0.1.1 `javap -public -constants -s` for all probe class files ordered by relative path. Drop blank and Compiled-from lines, trim line ends and beginnings, join by LF including the final LF, then hash UTF-8. Count `descriptor:` lines. This includes compiler-supplied members and synthesized bridges. Total 634 class files and 4,379 descriptors. These counts are declaration checks only. No runtime coverage is inferred.
+[index.json](index.json) is the maintained type ownership and fingerprint manifest. Each `sha256` hashes the exact UTF-8 Markdown blob. The `topLevel` list is sorted by fully qualified name. The `abiSha256` input consists of the public declaration listing from JDK 27.0.1.1 `javap -public -constants -s` for all probe class files ordered by relative path. Drop blank and Compiled-from lines, trim line ends and beginnings, join by LF including the final LF, then hash UTF-8. Count `descriptor:` lines. This includes compiler-supplied members and synthesized bridges. Total 634 class files and 4,381 descriptors. These counts are declaration checks only. No runtime coverage is inferred.
 
 **Probe environment** · Linux x64, OpenJDK 27.0.1.1 archive SHA-256 `82172b79a4e4a8546e2538c525b63e020f419922a5d30f9873bbb832ce95637b` checked against the publisher. Use real public JUnit Jupiter API and Platform (6.1.3), OpenTest4J 1.3.0, API Guardian 1.1.2, Gradle 9.8.1 distribution and Servlet API 6.1.0 for host-only signatures. No application classpath, annotation processor, test runtime or network lookup in the checker. Its temp tree is never an artifact repository. Compiling type references in this documentation model does not relax the actual Central-only rule.
 
