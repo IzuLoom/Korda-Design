@@ -1,12 +1,12 @@
 # harness-adk · public declarations
 
-ADK-01 revision 3, HNS-01 revision 3, USG-01 revision 2. Declaration revision 2. This is the Google Cloud implementation of Harness. The public surface uses only the declared Korda API and skill-reader types plus JDK classes. All com.google.adk, Google Gen AI, authentication library and reactive classes remain behind the implementation boundary.
+ADK-01 revision 4, HNS-01 revision 4, USG-01 revision 3. Declaration revision 3. This is the Google Cloud implementation of Harness. The public surface uses only the declared Korda API and skill-reader types plus JDK classes. All com.google.adk, Google Gen AI, authentication library and reactive classes remain behind the implementation boundary.
 
 This catalog fixes the Java surface. Every fenced declaration is a separate compilation unit. Placeholder method bodies are solely for signature compilation. No SDK, consumer or runtime behavior is delivered here. All public record constructors, accessors, enum constants and interface operations are included in the section’s acceptance mapping. Each handwritten declaration must document its purpose, validation, concurrency, failure and ownership at the declaration site.
 
 ## Assembly and ownership
 
-Create a thread-confined builder, supply one explicit Cloud profile, identity, agent, policy and exactly one storage mode. Duplicate settings or contradictory modes fail synchronously with IllegalArgumentException. Missing required fields or a reused builder fail with IllegalStateException. Null inputs raise NullPointerException. Build validates and snapshots without I/O and returns a NEW Harness. Settings return the same builder. Optional services default to unsupported. An absent tool registry has no tools. An omitted runtime uses a UTC system clock and a private bounded worker with four active threads and 128 queued operations. Rejection yields CAPACITY. Borrow injected resources. Never close shared stores, registry, skill catalog or worker. Owned resources drain and close under HNS-01.
+Create a thread-confined builder, supply one explicit Cloud profile, identity, agent, instruction source, policy and exactly one storage mode. Duplicate settings or contradictory modes fail synchronously with IllegalArgumentException. Missing required fields or a reused builder fail with IllegalStateException. Null inputs raise NullPointerException. Build validates and snapshots without I/O and returns a NEW Harness. Settings return the same builder. Optional services default to unsupported. An absent tool registry has no tools. An omitted runtime uses a UTC system clock and a private bounded worker with four active threads and 128 queued operations. Rejection yields CAPACITY. Borrow injected resources. Never close shared stores, registry, skill catalog or worker. Owned resources drain and close under HNS-01.
 
 **Consumer checks** AD-T01, AD-T02, AD-T05, AD-T07, AD-T08, AD-T10, HB-T02, HB-T03.
 
@@ -25,6 +25,7 @@ public final class HarnessBuilder {
     private HarnessBuilder() { throw new UnsupportedOperationException(); }
     public static HarnessBuilder create() { throw new UnsupportedOperationException(); }
     public HarnessBuilder cloud(CloudProfile profile, IdentitySource identity) { throw new UnsupportedOperationException(); }
+    public HarnessBuilder instructions(InstructionSource source) { throw new UnsupportedOperationException(); }
     public HarnessBuilder agent(AgentDefinition definition) { throw new UnsupportedOperationException(); }
     public HarnessBuilder durable(RunStore runs, SessionJournal history, UsageStore usage) { throw new UnsupportedOperationException(); }
     public HarnessBuilder ephemeral() { throw new UnsupportedOperationException(); }
@@ -137,7 +138,7 @@ public final class AccessGrant implements AutoCloseable {
 ```java
 package io.github.izuloom.korda.harness.adk;
 
-public enum Action { EGRESS, COUNT, GENERATE, TOOL, RETRIEVE, ARTIFACT, RESUME, AUDIT }
+public enum Action { AUTHORIZE, EGRESS, COUNT, GENERATE, TOOL, RETRIEVE, ARTIFACT, RESUME, AUDIT }
 ```
 
 ```java
@@ -305,3 +306,17 @@ JournalBytes takes a defensive copy of 1 through 4194304 bytes. Never print cont
 Stage durably reserves one encrypted immutable object, never a visible event. Open authenticates a committed live reference, returns one owned buffer or no bytes on failure. Pending lists unacknowledged projections in increasing sequence order. Acknowledge binds the event digest to a verified RunStore receipt. Repeating the identical acknowledgment is harmless. Rewrap changes only the host wrapping key of up to limit live or staged objects in objectRef order. Never mutate the logical keyVersion of a ProtectedValue. Sweep reclaims at most limit eligible objects using database time. Maintenance returns the count changed. All three bounded methods accept 1 through 200. Different wrapping keys and a separately authorized maintenance identity are mandatory for rewrap. Sweep and rewrap never advance a session's visible revision. Journal operations report HarnessException with the codes in the paired [transaction contract](../libraries/adk.md#implementation-decisions). No administrative operation is inferred from a model permission.
 
 **Consumer checks** AD-J01 through AD-J10 and AD-S02 through AD-S05.
+
+## Trusted instructions
+
+The builder requires exactly one borrowed source. The trusted host resolves the immutable instruction reference within the current scope, independently from model configuration or user-controlled skill content. Complete exceptionally when unavailable. Return an owned JournalBytes that the adapter closes after digest validation and strict decoding, including on early denial and cancellation. Never interpolate state variables. AUTHORIZE is the general non-transport decision for local operations. It does not grant outbound transfer. See AD-R01 through AD-R04 in the [integration contract](../libraries/adk.md#rehearsal-decisions).
+
+```java
+package io.github.izuloom.korda.harness.adk;
+
+import java.util.concurrent.CompletionStage;
+
+public interface InstructionSource {
+    CompletionStage<JournalBytes> resolve(String instructionRef, Scope scope);
+}
+```
