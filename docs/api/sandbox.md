@@ -1,6 +1,6 @@
 # sandbox public Java declarations
 
-Candidate API revision 1. Java 25, compiled with JDK 27. Each Java fence is one source unit for an isolated declaration check. Throwing bodies only make signatures compilable. They describe no runtime path. Implement only the public surface specified here and the corresponding behavior in the design contract.
+Candidate API revision 2. Java 25, compiled with JDK 27. Each Java fence is one source unit for an isolated declaration check. Throwing bodies only make signatures compilable. They describe no runtime path. Implement only the public surface specified here and the corresponding behavior in the design contract.
 
 Apply the Sandbox policy contract, especially Admission algorithm, Control and recovery ports and Lifecycle and ownership. Require non-null fields, parameters and nested members. Null raises NullPointerException. Reject malformed shape with IllegalArgumentException before any effect. Copy collections and expose immutable snapshots. Use Workspace ID and digest grammar. Opaque IDs allow 1–128 ASCII letters, digits, underscore or hyphen unless a dedicated digest format is stated. Timestamps are UTC millisecond instants. Durations are integral milliseconds, 1 ms–24 h except stop grace. No implicit permissions or runtime defaults.
 
@@ -300,7 +300,7 @@ public final class Admission {
 
 ## LeaseEntry
 
-SB-C. One version of the control record. Require revision ≥1, consistent status and receipt identities, monotonic heartbeat, stable owner, host build and creation nonce. A PLANNED entry uses its preallocated reservation key as groupIdentity until reserve returns a verified identity. Never infer an identity from PID.
+SB-C. One version of the control record. Require revision ≥1, consistent status and receipt identities, monotonic heartbeat, host build and immutable creation fingerprint. Only claimExpired may replace the owner. Require a 64-character lowercase hex launchIntentDigest after the one-shot intent CAS, absent before it. Never clear a committed one-shot intent during recovery. A PLANNED entry uses its preallocated reservation key as groupIdentity until reserve returns a verified identity. Never infer an identity from PID.
 
 ```java
 package io.github.izuloom.korda.sandbox;
@@ -310,13 +310,13 @@ import java.util.Optional;
 
 public record LeaseEntry(String id, long revision, Status status, String hostBuild,
                   String decisionDigest, String owner, String groupIdentity,
-                  String creationFingerprint, Instant heartbeat,
+                  String creationFingerprint, Optional<String> launchIntentDigest, Instant heartbeat,
                   Optional<CleanupReceipt> receipt) {}
 ```
 
 ## LeaseJournal
 
-`record` (SB-C) forces a successful revision CAS before true. Return false for a competing owner or stale revision. `get` (SB-C) returns the latest committed entry or empty. `listExpired` (SB-C) returns one immutable page in expiry then ID order, 1–256 requested. Read the same durable store on restart. Never translate a storage fault into an empty result. Throw CLEANUP_PENDING on uncertain writes.
+`record` (SB-C) forces a successful revision CAS before true. Return false for a competing owner or stale revision. `get` (SB-C) returns the latest committed entry or empty. `listExpired` (SB-C) returns one immutable page in next-check, expiry then ID order, 1–256 requested. Read the same durable store on restart. Never translate a storage fault into an empty result. Throw CLEANUP_PENDING on uncertain writes. `claimExpired` (SB-H) conditionally takes a due revision under a new owner only after host fencing, atomically returning its committed successor entry. Return empty on a lost race or non-due owner. A surviving owner cannot be taken over solely from an overdue heartbeat. Quarantine any authority gap.
 
 ```java
 package io.github.izuloom.korda.sandbox;
@@ -329,6 +329,7 @@ public interface LeaseJournal {
     public boolean record(long expectedRevision, LeaseEntry next);
     public Optional<LeaseEntry> get(String id);
     public List<LeaseEntry> listExpired(Instant now, int limit);
+    public Optional<LeaseEntry> claimExpired(LeaseEntry observed, String newOwner, Instant now);
 }
 ```
 

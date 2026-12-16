@@ -34,8 +34,8 @@
     },
     {
       "artifact": "sandbox",
-      "revision": 1,
-      "sha256": "72d722a7aea02b9f7a811ebed6c52e91f03f0356648b572354d9eaec6ed1c195",
+      "revision": 2,
+      "sha256": "3c155379a9972c1d3885f3beee27648868012d2c960d0503aa8d5a65c56ab2be",
       "topLevel": [
         "io.github.izuloom.korda.sandbox.Admission",
         "io.github.izuloom.korda.sandbox.Assurance",
@@ -63,13 +63,13 @@
         "io.github.izuloom.korda.sandbox.Status"
       ],
       "classCount": 24,
-      "publicMemberCount": 185,
-      "abiSha256": "7ed213173b249254df3977b7d253543571143ff1ba4221192c195a4dbfda2a7b"
+      "publicMemberCount": 187,
+      "abiSha256": "fc3a50ca97eab1438f29fb3e02d72efbf0f323381d15590adb28652fded5a6e7"
     },
     {
       "artifact": "sandbox-mxc",
-      "revision": 1,
-      "sha256": "95d51dbdd63c7c920b71927a2912541430752595435cb27bf6f32180674a2cb0",
+      "revision": 2,
+      "sha256": "1db4be99d5dc25197011726273c835bf5b0cc2c3db0c2edb7e5aa53aace74bf6",
       "topLevel": [
         "io.github.izuloom.korda.sandbox.mxc.LaunchBinding",
         "io.github.izuloom.korda.sandbox.mxc.LaunchRegistry",
@@ -77,7 +77,7 @@
       ],
       "classCount": 3,
       "publicMemberCount": 13,
-      "abiSha256": "c12066febce28e4835d654c45086bb7de96d87b00dc7590e3270c15afde89aef"
+      "abiSha256": "81373cd7d7818747f923337b01087c36d0b858424b549b4f9688bd89da25d444"
     },
     {
       "artifact": "execution-api",

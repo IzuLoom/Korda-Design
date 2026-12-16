@@ -1,6 +1,6 @@
 # sandbox-mxc public Java declarations
 
-Candidate API revision 1. Java 25, compiled with JDK 27. Each Java fence is one source unit for an isolated declaration check. Throwing bodies only make signatures compilable. They describe no runtime path. Implement only the public surface specified here and the corresponding behavior in the design contract.
+Candidate API revision 2. Java 25, compiled with JDK 27. Each Java fence is one source unit for an isolated declaration check. Throwing bodies only make signatures compilable. They describe no runtime path. Implement only the public surface specified here and the corresponding behavior in the design contract.
 
 This catalog specifies the sandbox-mxc adapter section of the Sandbox contract. Compile against the public workspace and sandbox artifacts. Only internal implementation code uses the published mxc artifact. No native handle, MXC client, process pointer or Dev type crosses this API. Apply exactly the sandbox admission, state, clock and failure semantics. Require non-null fields, arguments and collection elements. Throw NullPointerException for null and IllegalArgumentException for invalid shapes. Copy inputs defensively. Never supply default host controls, authority, environment or launcher.
 
@@ -8,17 +8,18 @@ For each type, the text immediately below its heading is the Javadoc obligation 
 
 ## LaunchRegistry
 
-`bind` (SM-A/B/E) is a synchronous trusted host callback during the mutation fence. Match immutable command identity, ordered tokens, optional script and parser version against the catalog. Resolve only approved local paths from the supplied pin. Return a fresh verified binding. Throw SandboxException with ARGUMENTS_UNREPRESENTABLE on unproved argument semantics or POLICY_REJECTED on unauthorized paths, script, environment or tool. Never retain the borrowed pin, mutable credentials or any raw command in diagnostics.
+`bind` (SM-A/B/E) is a synchronous trusted host callback during the mutation fence. Require a READY reservation, confirmed ownership, no prior intent and an exact group. SM-I verifies these constraints. Match immutable command identity, ordered tokens, optional script and parser version against the catalog. Resolve only approved local paths from the supplied pin. Return a fresh verified binding. Throw SandboxException with ARGUMENTS_UNREPRESENTABLE on unproved argument semantics or POLICY_REJECTED on unauthorized paths, script, environment or tool. Never retain the borrowed pin, mutable credentials or any raw command in diagnostics.
 
 ```java
 package io.github.izuloom.korda.sandbox.mxc;
 
 import io.github.izuloom.korda.sandbox.Launch;
+import io.github.izuloom.korda.sandbox.LeaseEntry;
 import io.github.izuloom.korda.sandbox.SandboxSpec;
 import io.github.izuloom.korda.workspace.RootPin;
 
 public interface LaunchRegistry {
-    public LaunchBinding bind(SandboxSpec spec, Launch launch, RootPin pin);
+    public LaunchBinding bind(LeaseEntry reservation, SandboxSpec spec, Launch launch, RootPin pin);
 }
 ```
 
