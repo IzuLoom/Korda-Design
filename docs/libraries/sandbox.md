@@ -6,7 +6,7 @@ Candidate revision 1. Package `io.github.izuloom.korda.sandbox`. Public dependen
 
 ### Contracts
 
-Public top-level declarations, public interface members, defensive copies and no nulls. Values crossing process boundaries contain references only. `SandboxException extends RuntimeException` carries `String code()` and `String traceId()`, internal constructor. Synchronous validation uses `IllegalArgumentException` for invalid values and `NullPointerException` for nulls. I/O failures complete stages exceptionally with sanitized codes. Clocks, journal, authority, host controls and workspace resolver are injected and retained by the host. All callbacks execute outside state locks.
+Public top-level declarations, public interface members, defensive copies and no nulls. Values crossing process boundaries contain references only. `SandboxException extends RuntimeException` carries `String code()` and `String traceId()`, internal constructor. Public static `SandboxException.of(String code, String traceId)` is available to adapters. Use a code-only message and reject invalid trace IDs or unregistered codes. Never include the provider's native cause. The closed v1 set is ISOLATION_UNAVAILABLE, LIMIT_UNENFORCEABLE, STALE_DECISION, INVALID_STATE, POLICY_REJECTED, ARGUMENTS_UNREPRESENTABLE, BUSY, OUTPUT_INCOMPLETE, CLEANUP_PENDING, UNKNOWN, CLOSED and ACCESS_DENIED. Synchronous validation uses `IllegalArgumentException` for invalid values and `NullPointerException` for nulls. I/O failures complete stages exceptionally with sanitized codes. Clocks, journal, authority, host controls and workspace resolver are injected and retained by the host. All callbacks execute outside state locks.
 
 ```java
 enum Assurance { ENFORCED, OBSERVE_ONLY, UNSUPPORTED, UNKNOWN }
@@ -69,6 +69,17 @@ interface SandboxedProcess {
 3. Probe at the target using the actual execution identity. A report is keyed by target, host boot ID, build, architecture, identity, backend version, runtime cohort, workload class and policy epoch. `hostBuild` is a fingerprint of those host attributes. Store each proof with source and expiry, at most 60 seconds from observation. A missing, expired, changed, contradictory or inapplicable proof means UNKNOWN. A requested hard bound requires a same-scope, matching value ENFORCED proof. Exact match is deliberate. Do not infer policy dominance from two profile names. Map counters to OBSERVE_ONLY. Capacity reservation alone never implies isolation.
 4. Collect all gaps in feature-name order. Any mandatory gap denies. Non-limit gaps yield `ISOLATION_UNAVAILABLE` first, missing numeric hard caps yield `LIMIT_UNENFORCEABLE`. Optional gaps remain visible. `effective` contains normalized requirements including their required flags. A denied result holds no live ticket. For a grant generate an opaque random 256-bit ID and record the complete immutable decision, lease ID and generation, target, policy, principal, host fingerprint and expiry in a trusted registry. Expiry is the earliest of the proof validity, active lease, auth deadline and now + 30 seconds. Recheck all before consuming the ID exactly once in create. Reject forged, mismatched or replayed values with `STALE_DECISION`. Recheck authority, backend, binding and evidence at start and execute. Require renewal of evidence for a long-running job and force stop on loss of a mandatory guarantee.
 5. A public `Admission.decide(SandboxSpec spec, WorkspaceLease lease, CapabilityReport report, Instant now) → PolicyDecision` is a deterministic, unsigned diagnostic calculation. Use empty ID and effective expiry absent an auth deadline. It can never mint authority. `create` accepts only provider-issued registry entries.
+
+### SB-B deterministic framing fixture
+
+Use the exact WS-A Workspace reference, grants and policy digest. The tool ID is `echo` and tool digest is 64 ASCII `2` characters. Launch cwd is the WORKSPACE area root, argv `["one","二"]`, empty environment refs, absent script and 300000 ms timeout. The spec uses empty environment keys, exactly one requirement NETWORK=deny with required=true, ONE_SHOT, TTL 360000 ms and that launch digest as a framed hex string. Hash the requested spec before adding mandatory effective constraints.
+
+| Input | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Launch | 184 | `bb654a824cf58e2f17e9c6af23965d108d388a297e682dc4ab05f77c0df0bb8e` |
+| Spec | 490 | `9651251330ada3f365b2625d7a9e43619d38593f248e8446e6643a2e41365f54` |
+
+Mechanism verified with Python 3 on Linux x64 using the WS-A framing recipe. These synthetic digests do not authorize launching any tool.
 
 ### Control and recovery ports
 
