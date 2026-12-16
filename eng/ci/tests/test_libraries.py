@@ -114,6 +114,14 @@ class EffectGraph(unittest.TestCase):
     def setUp(self):
         self.page = (ROOT / lib.AREA / "qualification.md").read_text()
 
+    def test_journal_integrity(self):
+        self.assertEqual(lib.check_journal(self.page), 639)
+        for old, new in [('"parents":["a"]', '"parents":["b"]'), ('"seq":1', '"seq":2'),
+                         ('"revision":1', '"revision":2'), ("639", "640"), ('"run":', '"run": ')]:
+            with self.subTest(old=old):
+                with self.assertRaises(ValueError):
+                    lib.check_journal(self.page.replace(old, new, 1))
+
     def test_full_graph(self):
         self.assertEqual((54, 93), lib.check_effects(self.page))
 

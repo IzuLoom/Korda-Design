@@ -305,6 +305,36 @@ def check_effects(text):
     return len(visited), edges
 
 
+def check_journal(text):
+    """Reproduce the small reverse-arrival fixture independently of runtime evidence."""
+    blocks = re.findall(r"^```jsonl\n(.*?)^```$", text, re.M | re.S)
+    require(len(blocks) == 1, "expected one journal vector")
+    lines = blocks[0].splitlines()
+    require(len(lines) == 4, "wrong journal size")
+    prior = bytes(32)
+    sizes = []
+    records = []
+    for line in lines:
+        obj = json.loads(line, object_pairs_hook=unique)
+        body = line.encode("ascii")
+        require(line == json.dumps(obj, sort_keys=True, separators=(",", ":")), "noncanonical frame")
+        prior = hashlib.sha256(prior + len(body).to_bytes(4, "big") + body).digest()
+        sizes.append(len(body))
+        records.append(obj)
+    head, b, a, tail = records
+    require(head == {"assignment": "1" * 64, "run": "q1", "version": 1} and
+            tail == {"expected": 2, "received": 2, "verdict": "PASS"}, "wrong fixture boundary")
+    require(b["id"] == "b" and a["id"] == "a" and b["parents"] == ["a"] and not a["parents"]
+            and a["seq"] == b["seq"] == 1 and a["role"] != b["role"], "wrong causal structure")
+    require(tuple(TopologicalSorter({r["id"]: r["parents"] for r in (b, a)}).static_order())
+            == ("a", "b"), "wrong topological order")
+    total = sum(sizes) + 36 * len(sizes)
+    summary = (f"Journal body bytes `{','.join(map(str, sizes))}`. Total bytes `{total}`. "
+               f"Terminal SHA-256 `{prior.hex()}`. Replay order `a,b`.")
+    require(text.count(summary) == 1, "wrong journal framing or digest")
+    return total
+
+
 def validate(root=ROOT):
     data = json.loads(read(root, AREA / (KIND + ".json")), object_pairs_hook=unique)
     schema = json.loads(read(root, "schemas/library-" + KIND + "-v1.schema.json"))
@@ -331,6 +361,7 @@ def validate(root=ROOT):
     waves({k: v["public"] + v["acceptAlso"] for k, v in nodes.items()}, external)
     check_signatures(root, data, nodes)
     check_wire_examples(docs)
+    require(check_journal(docs["qualification"]) == 639, "changed journal vector")
     for name, doc in docs.items():
         require(doc.count("\n## Implementation decisions\n") == 1, f"{name}: missing decisions")
     require(check_effects(docs["qualification"]) == (54, 93), "review effect graph change")
