@@ -12,7 +12,9 @@ SOURCE = Path(__file__).resolve().parents[3]
 CONTRACT = "docs/mxc/contracts/index.json"
 MANIFEST = "docs/mxc/manifests/native-abi.json"
 API = "docs/mxc/api/public-api.json"
-ALL = ["api-coverage", "ci-self-test", "contract-links", "contract-schema", "manifest-links", "manifest-schema", "public-api", "runtime-schema"]
+SIGNALR = "docs/signalr/contracts/index.json"
+ALL = ["api-coverage", "ci-self-test", "contract-links", "contract-schema", "manifest-links",
+       "manifest-schema", "public-api", "runtime-schema", "signalr-contracts"]
 
 
 class DocumentCI(unittest.TestCase):
@@ -22,14 +24,23 @@ class DocumentCI(unittest.TestCase):
         self.root = Path(self.temp.name) / "repo"
         self.root.mkdir()
         shutil.copytree(SOURCE / "schemas", self.root / "schemas")
-        for name in ("run.py", "checks.py", "registry.py", "coverage.py", "requirements.txt"):
+        for name in ("run.py", "checks.py", "registry.py", "coverage.py", "signalr.py", "requirements.txt"):
             self.write("eng/ci/" + name, (SOURCE / "eng/ci" / name).read_text())
         with (self.root / "eng/ci/registry.py").open("a") as f:
-            f.write("\nREQUIRED_DOCUMENTS = " + repr((CONTRACT, API, MANIFEST,
+            f.write("\nREQUIRED_DOCUMENTS = " + repr((CONTRACT, API, MANIFEST, SIGNALR,
                 "docs/mxc/manifests/source-inventory.json", "docs/mxc/manifests/api-coverage.json",
                 "docs/mxc/manifests/schema-coverage.json")) + "\n")
         self.write("eng/ci/tests/test_fixture.py", "import unittest\nfrom pathlib import Path\nclass Test(unittest.TestCase):\n def test_entry(self): Path('.sentinel').write_text('ran')\n")
         self.write(".gitignore", "__pycache__/\n*.py[cod]\n.sentinel\n")
+        signalr = json.loads((SOURCE / SIGNALR).read_text())
+        self.write_json(SIGNALR, signalr)
+        links = []
+        for row in signalr["contracts"]:
+            target = Path(row["spec_path"]).relative_to("docs/signalr")
+            self.assertNotIn("..", target.parts)
+            self.write(row["spec_path"], f"# {row['id']} · revision {row['revision']} · candidate\n")
+            links.append(f"[{row['id']}]({target.as_posix()})")
+        self.write("docs/signalr/README.md", "\n".join(links) + "\n")
         rows = []
         for n in (1, 2):
             path = f"docs/mxc/contracts/MXC-C0{n}-fixture.md"

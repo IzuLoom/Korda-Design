@@ -73,3 +73,12 @@ Classify changed paths in `eng/ci/registry.py`. Structured references, graph
 edges, schema dependencies and deletion effects require executable validation.
 Ordinary prose may select zero checks. Follow the repository's strict
 [Temporary material rule](../AGENTS.md#temporary-material) for all experiments.
+
+## SignalR-Java-01
+
+Use `docs/signalr/README.md` for the reading order, `research/` for pinned
+observations, `contracts/` for the index and behavior, `api/` for declarations
+and `reviews/` for the executor audit. These are distinct registry classes.
+The Java 17 bytecode floor and optional Native Image trial are specific to this
+batch. Only Java production sources and Java examples are required. The MXC
+native target matrix and Kotlin consumer gate stay with MXC.

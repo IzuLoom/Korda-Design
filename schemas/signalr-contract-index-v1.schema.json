@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SignalR Java server design contracts",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "implementation_authorized", "upstream", "contracts"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "implementation_authorized": {"const": false},
+    "upstream": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "tag", "commit"],
+      "properties": {
+        "repository": {"const": "https://github.com/dotnet/aspnetcore"},
+        "tag": {"const": "v11.0.1"},
+        "commit": {"const": "eaa350d1b3433cb72cdc1c80529274914e73374e"}
+      }
+    },
+    "contracts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "revision", "status", "spec_path"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^SR-[A-Z]+$"},
+          "revision": {"type": "integer", "minimum": 1},
+          "status": {"const": "candidate"},
+          "spec_path": {"type": "string", "pattern": "^docs/signalr/(contracts|api)/[a-z-]+\\.md$"}
+        }
+      }
+    }
+  }
+}

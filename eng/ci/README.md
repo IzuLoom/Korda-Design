@@ -7,8 +7,8 @@ source, runs sandbox probes, publishes packages, or uploads Actions artifacts.
 
 ```bash
 python3 eng/ci/run.py --all --install-dependencies
-python3 eng/ci/run.py --event pull_request --base origin/mxc --head HEAD --list --json
-python3 eng/ci/run.py --event pull_request --base origin/mxc --head HEAD
+python3 eng/ci/run.py --event pull_request --base origin/SignalR --head HEAD --list --json
+python3 eng/ci/run.py --event pull_request --base origin/SignalR --head HEAD
 python3 eng/ci/run.py --event push --base BEFORE_SHA --head AFTER_SHA
 NEEDS='{"documents":{"result":"success"}}' python3 eng/ci/verification.py
 ```
@@ -109,6 +109,7 @@ Read back the ruleset and its effective rules on individual branches:
 
 ```bash
 gh api "repos/$CI_REPOSITORY/rulesets/RULESET_ID"
+gh api "repos/$CI_REPOSITORY/rules/branches/SignalR"
 gh api "repos/$CI_REPOSITORY/rules/branches/mxc"
 gh api "repos/$CI_REPOSITORY/rules/branches/main"
 ```
@@ -134,6 +135,24 @@ Each check runs once, even when several paths/types/dependency edges select it.
 New document types require registry/checker/Schema/tests, not dispatcher or YAML
 changes. Only dependencies needed by selected checks are installed in a temporary
 directory. A zero-check prose change installs nothing.
+
+## SignalR design references
+
+The registry classifies the [overview](../../docs/signalr/README.md), research,
+contracts, Java API and reviews separately. Edits, deletions and renames in
+those document groups select `signalr-contracts` once. Changes to the
+[index](../../docs/signalr/contracts/index.json) or its
+[schema](../../schemas/signalr-contract-index-v1.schema.json) select the same
+check. Unrelated MXC prose retains its own routing.
+
+Run `python3 eng/ci/signalr.py` from the repository root with the dependencies
+in `eng/ci/requirements.txt`. The validator checks the ASP.NET Core tag and
+full commit, the eight required ID and path pairs, and each document's
+revision and candidate status. Include the ID, revision and status in the
+opening lines. Link each specification from the overview. The check resolves
+relative Markdown file links in the SignalR tree and checks ASP.NET Core
+source links against the pin. It runs offline. Proving the source behavior
+and executing the interoperability tests remain separate research steps.
 
 ## Check boundaries
 
