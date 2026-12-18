@@ -1,4 +1,5 @@
 """Exercise SignalR selection and invalid inventories in temporary Git checkouts."""
+import json
 import unittest
 
 import test_ci
@@ -16,6 +17,8 @@ class SignalRContracts(unittest.TestCase):
         self.f = test_ci.DocumentCI(methodName="test_prose_selects_zero_checks_and_dependencies")
         self.f.setUp()
         self.addCleanup(self.f.doCleanups)
+        contracts = json.loads((self.f.root / INDEX).read_text())["contracts"]
+        self.revisions = {row["id"]: row["revision"] for row in contracts}
 
     def test_signalr_types_and_schema_select_one_check(self):
         for path in (INDEX, SCHEMA, OVERVIEW, ARCH, API, "docs/signalr/research/audit.md",
@@ -31,9 +34,10 @@ class SignalRContracts(unittest.TestCase):
     def test_table_and_paragraph_headers(self):
         self.f.write("docs/signalr/contracts/transports.md",
                      "# Transport\n\n| Field | Value |\n| --- | --- |\n"
-                     "| Contract | `SR-HTTP` |\n| Revision | 1 |\n| Status | `candidate` |\n")
+                     f"| Contract | `SR-HTTP` |\n| Revision | {self.revisions['SR-HTTP']} |\n| Status | `candidate` |\n")
         self.f.write("docs/signalr/contracts/reconnect.md",
-                     "# Replay\n\n**SR-ACK · revision 1 · candidate.** See [SR-HTTP](transports.md).\n")
+                     f"# Replay\n\n**SR-ACK · revision {self.revisions['SR-ACK']} · candidate.** "
+                     "See [SR-HTTP](transports.md).\n")
         self.f.commit("two styles of opening metadata")
         self.f.execute()
 
@@ -46,7 +50,7 @@ class SignalRContracts(unittest.TestCase):
             ("wrong ID", lambda d: d["contracts"][0].update(id="SR-OTHER")),
             ("wrong path", lambda d: d["contracts"][0].update(spec_path=API)),
             ("path traversal", lambda d: d["contracts"][0].update(spec_path="../README.md")),
-            ("stale revision", lambda d: d["contracts"][0].update(revision=2)),
+            ("stale revision", lambda d: d["contracts"][0].update(revision=d["contracts"][0]["revision"] + 1)),
             ("promotion", lambda d: d["contracts"][0].update(status="accepted")),
             ("authority", lambda d: d.update(implementation_authorized=True)),
         ):
@@ -58,9 +62,9 @@ class SignalRContracts(unittest.TestCase):
 
     def test_invalid_markdown(self):
         for path, text, message in (
-            (ARCH, "# SR-HTTP revision 1 · candidate\nSee SR-ARCH", "mismatched contract ID"),
-            (API, "# SR-API revision 2 · candidate", "revision mismatch"),
-            (ARCH, "# SR-ARCH revision 1 · accepted", "status mismatch"),
+            (ARCH, f"# SR-HTTP revision {self.revisions['SR-ARCH']} · candidate\nSee SR-ARCH", "mismatched contract ID"),
+            (API, f"# SR-API revision {self.revisions['SR-API'] + 1} · candidate", "revision mismatch"),
+            (ARCH, f"# SR-ARCH revision {self.revisions['SR-ARCH']} · accepted", "status mismatch"),
             (OVERVIEW, "# Missing inventory", "missing links"),
             ("docs/signalr/reviews/finding.md", "[bad](../api/absent.md)", "broken link"),
             ("docs/signalr/research/source.md", "[bad](https://github.com/dotnet/aspnetcore/blob/main/a.cs)",
