@@ -17,6 +17,8 @@ REQUIRED_DOCUMENTS: tuple[str, ...] = (
     "schemas/api-coverage-links-v1.schema.json",
     "schemas/runtime-manifest-v1.schema.json",
     "schemas/expected-runtimes-v1.schema.json",
+    "docs/signalr/contracts/index.json",
+    "schemas/signalr-contract-index-v1.schema.json",
 )
 
 
@@ -51,6 +53,7 @@ CHECKS = {
     "runtime-schema": Check(("python3", "eng/ci/checks.py", "runtime-schema"),
                             ("jsonschema==4.23.0",)),
     "api-coverage": Check(("python3", "eng/ci/coverage.py"), ("jsonschema==4.23.0",)),
+    "signalr-contracts": Check(("python3", "eng/ci/signalr.py"), ("jsonschema==4.23.0",)),
 }
 TYPES = {
     "prose": DocumentType(),
@@ -66,7 +69,15 @@ TYPES = {
     "runtime-format-schema": DocumentType(("runtime-schema",)),
     "api-coverage": DocumentType(("api-coverage",)),
     "api-coverage-schema": DocumentType((), ("api-coverage",)),
-    "ci-tooling": DocumentType(("ci-self-test",), ("contract-index", "manifest", "public-api", "api-coverage", "runtime-format-schema")),
+    "signalr-index": DocumentType(("signalr-contracts",)),
+    "signalr-schema": DocumentType(affects=("signalr-index",)),
+    "signalr-overview": DocumentType(affects=("signalr-index",)),
+    "signalr-contract": DocumentType(affects=("signalr-index",)),
+    "signalr-api": DocumentType(affects=("signalr-index",)),
+    "signalr-research": DocumentType(affects=("signalr-index",)),
+    "signalr-review": DocumentType(affects=("signalr-index",)),
+    "ci-tooling": DocumentType(("ci-self-test",), ("contract-index", "manifest", "public-api",
+                                                   "api-coverage", "runtime-format-schema", "signalr-index")),
 }
 REGISTRATIONS = (
     Registration(("README.md", "AGENTS.md", "CURRENT-PHASE.md", "docs/*.md",
@@ -82,6 +93,13 @@ REGISTRATIONS = (
     Registration(("docs/mxc/api/coverage-links.json",), ("api-coverage",)),
     Registration(("schemas/public-api-v1.schema.json", "schemas/api-coverage-links-v1.schema.json"),
                  ("api-coverage-schema",)),
+    Registration(("docs/signalr/contracts/index.json",), ("signalr-index",)),
+    Registration(("schemas/signalr-contract-index-v1.schema.json",), ("signalr-schema",)),
+    Registration(("docs/signalr/README.md",), ("signalr-overview",)),
+    Registration(("docs/signalr/contracts/*.md",), ("signalr-contract",)),
+    Registration(("docs/signalr/api/*.md",), ("signalr-api",)),
+    Registration(("docs/signalr/research/*.md",), ("signalr-research",)),
+    Registration(("docs/signalr/reviews/*.md",), ("signalr-review",)),
     Registration(("eng/ci/*.py", "eng/ci/requirements.txt", "eng/ci/merge-ruleset.json",
                   ".github/workflows/*.yml"), ("ci-tooling",)),
 )

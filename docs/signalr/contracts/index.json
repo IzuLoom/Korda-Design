@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "implementation_authorized": false,
+  "upstream": {
+    "repository": "https://github.com/dotnet/aspnetcore",
+    "tag": "v11.0.1",
+    "commit": "eaa350d1b3433cb72cdc1c80529274914e73374e"
+  },
+  "contracts": [
+    {
+      "id": "SR-ARCH",
+      "revision": 2,
+      "status": "candidate",
+      "spec_path": "docs/signalr/contracts/architecture.md"
+    },
+    {
+      "id": "SR-WIRE",
+      "revision": 2,
+      "status": "candidate",
+      "spec_path": "docs/signalr/contracts/wire.md"
+    },
+    {
+      "id": "SR-RUN",
+      "revision": 2,
+      "status": "candidate",
+      "spec_path": "docs/signalr/contracts/runtime.md"
+    },
+    {
+      "id": "SR-ACK",
+      "revision": 2,
+      "status": "candidate",
+      "spec_path": "docs/signalr/contracts/reconnect.md"
+    },
+    {
+      "id": "SR-HTTP",
+      "revision": 2,
+      "status": "candidate",
+      "spec_path": "docs/signalr/contracts/transports.md"
+    },
+    {
+      "id": "SR-SPRING",
+      "revision": 2,
+      "status": "candidate",
+      "spec_path": "docs/signalr/contracts/spring.md"
+    },
+    {
+      "id": "SR-LAB",
+      "revision": 2,
+      "status": "candidate",
+      "spec_path": "docs/signalr/contracts/lab.md"
+    },
+    {
+      "id": "SR-API",
+      "revision": 2,
+      "status": "candidate",
+      "spec_path": "docs/signalr/api/java.md"
+    }
+  ]
+}

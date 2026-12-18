@@ -73,3 +73,14 @@ Classify changed paths in `eng/ci/registry.py`. Structured references, graph
 edges, schema dependencies and deletion effects require executable validation.
 Ordinary prose may select zero checks. Follow the repository's strict
 [Temporary material rule](../AGENTS.md#temporary-material) for all experiments.
+
+## SignalR-Java-01
+
+Use `docs/signalr/README.md` for the reading order, `research/` for pinned
+observations, `contracts/` for the index and behavior, `api/` for declarations
+and `reviews/` for the executor audit. These are distinct registry classes.
+SignalR supports only the latest generally available Java feature release,
+currently JDK 27. Apply [SR-ARCH](signalr/contracts/architecture.md) to
+compilation, tests, packaging and consumers. Product sources and tests use
+Java. The Kotlin example is an external consumer check. JVM AOT and Native
+Image are separate, optional trials. MXC keeps its own toolchain and matrix.
