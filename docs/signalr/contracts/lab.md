@@ -33,6 +33,24 @@ for `/testhub`. Separate endpoints avoid overloading Stream. Both Java
 hosts must register the same application operations. Never expose fault
 controls, test authorization keys or observation APIs in either product JAR.
 
+Enable stateful recovery explicitly on both hosts for `/default`, `/lab`,
+`/authRefreshHub` and `/testhub`. The latter deliberately extends the
+Microsoft TS fixture. Keep it off on `/lab2` and `/default-nowebsockets`.
+Enable refresh on `/authRefreshHub` only. Keep Echo, Counted, Gate, AskClient
+and all group operations on the same `/lab` connection. Ensure TS CustomObject
+preserves the exact member names `Name` and `Value` through explicit DTO
+metadata for both encodings, matching the upstream
+[TS host settings](https://github.com/dotnet/aspnetcore/blob/eaa350d1b3433cb72cdc1c80529274914e73374e/src/SignalR/clients/ts/FunctionalTests/Startup.cs).
+No change to general-purpose JSON policy is implied.
+
+The other lab consumers are isolated projects in `consumers/` that resolve
+Maven POMs independently of Gradle module metadata. Run Java 17 and 25, an
+external Kotlin 2.5.0 caller and an adapter-only transitive lookup. Kotlin is
+a consumer compatibility probe, outside both product JARs. Put the optional
+AOT host in `native/`. Each selector gets its own Gradle project cache,
+build directory or disposable source checkout, plus private child build roots.
+Never run parallel Gradle invocations writing to the same project outputs.
+
 ## Inputs and run isolation
 
 Call `:signalr-lab:prepareRun -PsrRun=<absolute-file>` once per clean checkout.

@@ -93,6 +93,36 @@ and generated consumer Javadoc. Use no reflection to cross package boundaries.
 | Spring | Adapter project | Translate container events to the public SPI. Install a single server for all declared endpoints. |
 | Lab | Independent consumer trees | Drive real HTTP and official clients. Never import an implementation package or use a project classpath for artifact tests. |
 
+### Internal integration boundary
+
+The three `internal.wire` subpackages are `frame` (reader, encoder, results,
+message model, length and handshake code), `json` and `pack` (one body codec
+each). Test packages mirror these names. Under `internal.runtime` use
+`session` for HubSession, dispatch, worker coordination and application-facing
+server assembly, `routing` for HubDirectory, and `replay` for ReplayWindow
+and ReplayPump. These directory assignments refine the package roots in
+the individual contracts. The public and SPI declarations do not move.
+
+Freeze these seams with the first executable tests. The API owner supplies
+the immutable catalog reader under `internal.binding`. Given a path and
+folded target it returns an optional descriptor with exactly the original
+argument reader, method kind, callback and optional return codec. It performs
+no host callbacks. The dispatch owner calls it only on the registered path.
+Use one isolated compilation unit for all core packages to avoid a published
+dependency cycle.
+
+| Private seam | Inputs and output | Who supplies it |
+| --- | --- | --- |
+| `BodyCodec.read` | A bounded read-only ByteBuffer containing exactly one unframed body. Return a decoded WireMessage or Skipped, or a typed SR-WIRE failure. Reject trailing data. | Frame owner declares. JSON and pack each implement it. |
+| `BodyCodec.write` | One immutable WireMessage, outbound body budget. Return owned bytes without framing. Enforce the final framed limit in WireEncoder. | Same codec pair |
+| `SessionFactory.open` | Endpoint, immutable identity, logical ID, physical epoch, negotiated flags, writer and a terminal callback. Return one HubSession. No user callback until handshake. | HTTP declares the port. Session assembly implements it. |
+| `TransportEngine.handle` | One SPI Exchange. Return the exchange completion stage as specified in SR-API. It may outlive the initiating servlet call. | HTTP implements. Server facade delegates. |
+| `ServerAssembly` | Construct from the same four inputs as SignalRServer.create. Bind both BodyCodecs, SessionFactory, scheduler, per-path HubDirectory and TransportEngine. Expose handle, clients, groups and shutdown with the facade signatures. | Session owner implements. API owner constructs once after validation. |
+
+The mailbox events and the outbound writer contract are in SR-RUN. Provide
+recording doubles only under test roots. Do not publish an incomplete service,
+install throwing fallback methods in production or admit a fake to a consumer run.
+
 ### Integration sequence
 
 1. `SignalRServer.create` snapshots the catalog and options. Reject invalid
@@ -132,7 +162,7 @@ Enforce SR-API options, SR-RUN mailbox and stream limits, SR-ACK retention and
 SR-HTTP transport budgets independently. A smaller applicable bound wins.
 Count bytes after UTF-8 encoding, before dispatch. Sharing a byte array cannot
 avoid logical queue accounting. Never reserve by an untrusted declared length.
-Set a process ceiling of 4,096 combined reservations, attached and detached
+Set a process ceiling of 4,096 combined reservations, attached, detached and draining
 connections per server. Acquire one permit atomically before publishing a
 reservation or direct upgrade. Reject overflow before allocating a token with
 HTTP 503 and an empty body. Existing polls and replacements reuse their permit.

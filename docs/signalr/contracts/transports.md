@@ -61,8 +61,8 @@ that become a different route after decoding or normalization before dispatch.
 
 Upstream selects SSE before WS and LP. The Java profile rejects simultaneous
 SSE and WS requests with 400 to avoid an ambiguous upgrade. Wildcards alone
-select no SSE stream. The
-adapter MUST reject malformed WebSocket upgrade markers or conflicting
+select no SSE stream. The adapter MUST reject malformed WebSocket upgrade
+markers or conflicting
 `Sec-WebSocket-*` headers before they can become an ordinary poll. A separate
 `Upgrade: h2c` offer on a GET carries no WebSocket intent and still permits
 ordinary routing.
@@ -87,8 +87,8 @@ or cancelling any current reader.
 2. Authenticate each request using the host. A query `access_token` is a
    browser exception only when explicitly enabled for WS or SSE GET on a hub
    route over TLS. Require one nonempty value with no competing credential.
-   Never accept it
-   for negotiation, LP, refresh, sends or deletion. Strip it and authorization
+   Never accept it for negotiation, LP, refresh, sends or deletion. Strip it
+   and authorization
    and cookie headers before handing the exchange to the core. Enforce
    `HubAccess.allowConnection` on each request. A required credential missing,
    invalid or expired yields 401. An unauthorized principal or disallowed
@@ -157,7 +157,8 @@ the inactive deadline bounds retention.
 ## State, concurrency and bounds
 
 The [server capacity rule](architecture.md#capacity-and-invariants) admits
-4,096 combined reservations, live and detached connections. Acquire one permit
+4,096 combined reservations, live, detached and draining connections. Acquire
+one permit
 before allocating a token for a negotiation or direct WS upgrade. On saturation
 return 503. Reuse that permit for all polls and eligible replacements. Return
 it once on failed setup or final removal.
@@ -174,7 +175,8 @@ with these explicit Java ownership rules.
 | Attached | One active output reader. LP response completion moves to between polls. Unexpected eligible WS loss moves to detached. SSE loss, terminal close or fatal error enters closing. |
 | Between polls | The same LP connection accepts POST, DELETE and another poll. An admitted poll enters attached. Inactivity enters closing. |
 | Detached | Only an eligible WS replacement can restore attached state. Timeout, explicit terminal failure or expiry enters closing. |
-| Closing | Refuse new admission, retire the token, cancel input and timers, finish any already claimed output under its deadline and release the session once. |
+| Closing | Revoke all session access, cancel input and ordinary timers, finish any claimed output under its deadline and release the session once. Only LP can retain a final unread response. |
+| Draining LP | Allow one authorized GET for terminal output only. Claim, expiry or shutdown removes that capability. A draining entry has no route to a live session. |
 | Removed | No lookup or revival. A later reconnect requires a new negotiation or direct open. |
 
 The engine MUST serialize state changes per logical connection. Separate the
@@ -285,7 +287,7 @@ Both paths MUST perform the [wire handshake](wire.md) on first activation.
    A fresh negotiation after removal starts a new logical connection with no
    replay guarantee.
 
-On terminal close retire the token before attempting any final hub frame.
+On terminal WS close retire the token before attempting any final hub frame.
 Call `HubSession.end(cause)` once. Let the writer flush the final frame or
 reach its deadline before requesting socket shutdown. Never wait for input
 or enqueue another frame on a retired epoch.
@@ -349,7 +351,58 @@ deadline. Never send 204 after committing data. If cancellation wins before
 claim, the bytes stay queued for the next poll. After an ambiguous delivery
 or aborted committed write do not replay the batch. Ordinary LP and SSE have
 no acknowledgement or loss recovery. Only a completed poll with no successor
-starts the inactive timer. A terminal transition cancels pending successors.
+starts the inactive timer. Terminal output follows the rules below.
+
+#### One final LP response
+
+The [upstream completion path](https://github.com/dotnet/aspnetcore/blob/eaa350d1b3433cb72cdc1c80529274914e73374e/src/SignalR/common/Http.Connections/src/Internal/HttpConnectionDispatcher.cs#L423-L452)
+can leave LP inactive after writing data, so a client can poll after the
+application ends. Java bounds this behavior to one final batch. In particular
+a handshake POST can fail while the client has no pending GET. Removing every
+lookup immediately would lose the handshake error.
+
+1. On a terminal handshake error or server-initiated Hub Close with viable
+   output, atomically retire the session and reserve the final LP response
+   under the same endpoint and token. Keep at most one drain entry and one
+   waiting reader per connection. Stop input, credential updates,
+   reconnect, routing and application dispatch immediately. Later POST,
+   DELETE, refresh and non-LP attachment attempts see a removed connection.
+   Complete pending input cancellation and
+   lifecycle cleanup independently of the final GET. Keep the capacity permit
+   until the last response releases its bytes or the drain expires.
+2. Seal the unclaimed, already accepted transport bytes in order, including
+   any successful handshake still queued, followed by the one terminal frame.
+   A failed handshake emits its error alone. Never append Hub Close to it.
+   The existing 65,536 byte LP queue and one reserved terminal frame of at
+   most 65,536 bytes bound the batch. Transfer ownership of the immutable
+   slices. No application, invocation, subscription or runtime writer remains
+   reachable through this entry. A poll arriving during sealing may wait for
+   the seal under the same deadline. Do not expose a transient 404 between
+   retirement and publication.
+3. Give any current empty poll priority, then its already authorized successor
+   if the current poll owns a different batch. Otherwise allow one later LP GET
+   on the identical path and lookup key. Revalidate host admission, the
+   authenticated owner, claims and expiry before releasing bytes. For an
+   explicitly anonymous endpoint, a new reader must still pass the original
+   anonymous policy and present the private v1 token. Anonymous v0 may finish
+   an already admitted poll only. Without one, discard the anonymous v0
+   batch immediately. A changed owner or unauthorized request cannot consume
+   the batch or extend the deadline. Never run credential renewal during drain.
+4. After any earlier claimed write finishes, atomically remove the drain
+   lookup and assign the sealed batch to exactly one eligible reader. Return
+   200 with `application/octet-stream` and the exact byte length. A second
+   GET while a reader is reserved gets 409. After claim it gets 404.
+   A previously admitted empty losing poll ends with 204.
+   Neither an aborted winner nor an ambiguous write creates a second chance.
+   If there is no terminal output to deliver, finish an empty pending poll
+   with 204 and remove the entry immediately.
+5. Expire unread output 15 seconds from terminal retirement. Recheck that
+   deadline at claim. Keep the 10 second send deadline for a claimed batch.
+   A DELETE admitted while live, credential revocation or expiry, shutdown,
+   physical write failure and transport abort discard unread output
+   immediately. Never arm a drain after one of those termination causes.
+   Finish any remaining uncommitted empty poll with 204, cancel timers,
+   clear the saved identity and batch, and release each lease and permit once.
 
 ### Upload and termination
 
@@ -362,7 +415,7 @@ with 409 to avoid unowned queued data.
 * Take one FIFO write permit per connection before calling
   `Exchange.readBody(65536)`. Allow 16 waiting requests with unread bodies
   per connection and fail excess work with 503. Start a 10 second absolute
-  read deadline on permit acquisition. On timeout, cancel the read, return
+  read deadline on permit acquisition. On timeout, call `Exchange.cancelRead()`, return
   408 if writable and admit zero bytes. A late callback cannot affect the
   next owner. These are Java limits. Check the declared and actual length,
   including chunked input.
@@ -489,7 +542,7 @@ a changed behavior.
 ```sh
 revision=eaa350d1b3433cb72cdc1c80529274914e73374e
 test "$(git rev-parse 'v11.0.1^{commit}')" = "$revision"
-git show "$revision:src/SignalR/common/Http.Connections/src/Internal/HttpConnectionDispatcher.cs"
+git show "${revision}:src/SignalR/common/Http.Connections/src/Internal/HttpConnectionDispatcher.cs"
 git grep -n -E 'PostSendsToConnectionInParallel|StalePoll|CloseTimeout|UseStatefulReconnect' "$revision" -- src/SignalR/common/Http.Connections/test
 ```
 
@@ -518,3 +571,4 @@ state and observed callbacks. Record intentional differences separately.
 | HTTP-08 | Exercise every refresh code, explicit denial versus implicit termination, same expiry changed claims, stale poll, newer replacement winning while an older callback denies, finite/subsecond/unbounded TTL and expiry at detach. Verify stable routing and subsequent invocation identity. |
 | HTTP-09 | Disconnect an eligible v2 session and resume on the same token. Race two upgrades, late old data, old error, lost replay, timeout and final Close. Assert one active epoch, concurrent inbound Sequence handling, ordered replay and no second handshake. Check inactive time just before, at and after 15 seconds. |
 | HTTP-10 | Exercise the 4,096-slot ceiling and both watermarks, slow clients, rejected executor work, timer expiry, cancellation during upgrade and shutdown with active, detached and unused slots. Assert no leaked tokens, claimed buffers, requests, timers, sessions or pending stages. |
+| HTTP-11 | With no pending LP GET, POST a bad handshake and fetch its error once. Repeat with queued success and a terminal Hub Close. Race a GET during sealing, two authorized readers, a foreign owner, refresh, DELETE, abort after claim and the 15 second deadline. Try anonymous v0 and v1 separately. Check byte order, one winner, immediate retirement of user routes and zero retained state. |

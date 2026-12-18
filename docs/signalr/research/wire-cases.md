@@ -1,6 +1,6 @@
 # Reference codecs and frame vectors
 
-**SR-WIRE · revision 1 · mechanism_verified** for the following in-memory .NET calls and Java token checks. This is the byte oracle for [wire format](../contracts/wire.md). This probe ran no Java product, server, transport, negotiation, authorization, reconnect replay or upstream test suite ran in this experiment. See the [separate reference host run](baseline.md) for its scope. Product interoperability remains `not_run`.
+**SR-WIRE · revision 1 · mechanism_verified** for the following in-memory .NET calls and Java token checks. This is the byte oracle for [wire format](../contracts/wire.md). The checks cover only reference protocol calls and token operations. See the [separate reference host run](baseline.md) for its scope. Product interoperability remains `not_run`.
 
 ## Inputs
 
