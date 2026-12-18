@@ -1,5 +1,6 @@
 # Java server for ASP.NET Core SignalR
 
+Use **JDK 27 only** for the server, adapters, tests and package consumers.
 Target the official .NET 11.0.1 client. A Java application registers typed hub
 methods once. Spring MVC supplies HTTP, WebSocket and the authenticated user.
 The same core can run behind another HTTP adapter. Only the application owns

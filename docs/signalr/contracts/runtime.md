@@ -3,13 +3,13 @@
 | Field | Value |
 | --- | --- |
 | Contract | `SR-RUN` |
-| Revision | 1 |
+| Revision | 2 |
 | Status | `candidate` |
 | Baseline | ASP.NET Core v11.0.1 at `eaa350d1b3433cb72cdc1c80529274914e73374e` |
 | Evidence | `source_audited` for the pinned behavior. Java runtime execution and client interoperability are `not_run`. |
 | Implementation | `implementation_authorized: false` |
 
-This is the in-process runtime for `io.github.izuloom.korda:signalr`, built with Java 25 and `--release 17`. The session, directory and dispatch classes are private to `io.github.izuloom.korda.signalr.internal.runtime`. Use the [public API and binding descriptors](../api/java.md), [transport](transports.md), [wire](wire.md) and [replay subpackage](reconnect.md) at their specified boundaries. The inputs are configured endpoints, authenticated transport events and ordered Hub frames. Outputs are framed writes, typed application callbacks, asynchronous results and terminal cleanup. One process owns a session until final disconnect. No inter-server routing, persistent invocation store or distributed group membership is implied.
+This is the in-process runtime for `io.github.izuloom.korda:signalr`, built with Java 27 and `--release 27`. The session, directory and dispatch classes are private to `io.github.izuloom.korda.signalr.internal.runtime`. Use the [public API and binding descriptors](../api/java.md), [transport](transports.md), [wire](wire.md) and [replay subpackage](reconnect.md) at their specified boundaries. The inputs are configured endpoints, authenticated transport events and ordered Hub frames. Outputs are framed writes, typed application callbacks, asynchronous results and terminal cleanup. One process owns a session until final disconnect. No inter-server routing, persistent invocation store or distributed group membership is implied.
 
 ## Source decisions
 

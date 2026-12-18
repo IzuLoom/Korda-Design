@@ -9,49 +9,49 @@
   "contracts": [
     {
       "id": "SR-ARCH",
-      "revision": 1,
+      "revision": 2,
       "status": "candidate",
       "spec_path": "docs/signalr/contracts/architecture.md"
     },
     {
       "id": "SR-WIRE",
-      "revision": 1,
+      "revision": 2,
       "status": "candidate",
       "spec_path": "docs/signalr/contracts/wire.md"
     },
     {
       "id": "SR-RUN",
-      "revision": 1,
+      "revision": 2,
       "status": "candidate",
       "spec_path": "docs/signalr/contracts/runtime.md"
     },
     {
       "id": "SR-ACK",
-      "revision": 1,
+      "revision": 2,
       "status": "candidate",
       "spec_path": "docs/signalr/contracts/reconnect.md"
     },
     {
       "id": "SR-HTTP",
-      "revision": 1,
+      "revision": 2,
       "status": "candidate",
       "spec_path": "docs/signalr/contracts/transports.md"
     },
     {
       "id": "SR-SPRING",
-      "revision": 1,
+      "revision": 2,
       "status": "candidate",
       "spec_path": "docs/signalr/contracts/spring.md"
     },
     {
       "id": "SR-LAB",
-      "revision": 1,
+      "revision": 2,
       "status": "candidate",
       "spec_path": "docs/signalr/contracts/lab.md"
     },
     {
       "id": "SR-API",
-      "revision": 1,
+      "revision": 2,
       "status": "candidate",
       "spec_path": "docs/signalr/api/java.md"
     }

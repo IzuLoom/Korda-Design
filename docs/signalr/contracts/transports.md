@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Contract | `SR-HTTP` |
-| Revision | 1 |
+| Revision | 2 |
 | Status | `candidate` |
 | Baseline | [dotnet/aspnetcore v11.0.1](https://github.com/dotnet/aspnetcore/blob/eaa350d1b3433cb72cdc1c80529274914e73374e/src/SignalR/docs/specs/TransportProtocols.md) at `eaa350d1b3433cb72cdc1c80529274914e73374e` |
 | Evidence | `source_audited` for the pinned behavior. Java execution and interoperability are `not_run`. |
@@ -17,7 +17,7 @@ A restart invalidates every reservation and detached connection. Clients on a
 different node MUST negotiate again after lookup failure. A public connection
 ID is never an authentication credential.
 
-The Java 25 build targets `--release 17`. The core implementation package is
+The Java 27 build targets `--release 27`. The core implementation package is
 `io.github.izuloom.korda.signalr.internal.transport`. Its `TransportEngine`
 MUST own routing, reservation, lookup, attachment, request serialization,
 transport deadlines and disposal. The [host bridge](../api/java.md#host-bridge)
@@ -66,7 +66,7 @@ markers or conflicting
 `Sec-WebSocket-*` headers before they can become an ordinary poll. A separate
 `Upgrade: h2c` offer on a GET carries no WebSocket intent and still permits
 ordinary routing.
-ASP.NET also dispatches extended `CONNECT`. Revision 1 makes no HTTP/2 WebSocket
+ASP.NET also dispatches extended `CONNECT`. This contract makes no HTTP/2 WebSocket
 upgrade claim. An unsupported method reaching a mapped route yields 405.
 An unmapped path, including disabled `P/refresh`, yields 404. Preflight is a
 host operation with no connection lookup, allocation or mutation.
@@ -118,7 +118,7 @@ all transports available and two illustrative independent values.
 
 * Missing `negotiateVersion` selects 0. Parse a supplied value as a signed
   decimal 32-bit integer with surrounding whitespace allowed. Above 1 selects
-  1. Revision 1 accepts 0 and 1. This is independent of the hub handshake
+  1. This contract accepts 0 and 1. This is independent of the hub handshake
   version. A v0 object includes `"negotiateVersion":0` and omits
   `connectionToken`. The client supplies `id=connectionId` for v0 and
   `id=connectionToken` for v1 on every subsequent request.
@@ -128,7 +128,7 @@ all transports available and two illustrative independent values.
   `{"error":"The client requested version '-1', but the server does not support this version."}`
   with the actual parsed integer substituted. Neither case allocates a slot.
   The upstream minimum can additionally disallow version zero.
-* Preserve the example's order. Revision 1 enables all three transports,
+* Preserve the example's order. This contract enables all three transports,
   subject to host capability. Omit WS when
   `TransportRequest.webSocketAvailable()` is false. A normal negotiate
   request itself has no upgrade flag. Emit neither `url` nor `accessToken`.
@@ -409,7 +409,7 @@ lookup immediately would lose the handshake error.
 `POST P?id=…` accepts application bytes, including a handshake and several
 records in one body or a partial record continued in a later POST. Java
 admits only an activated SSE or LP connection. The upstream dispatcher can
-write to a reserved pipe before attachment. Revision 1 rejects this ordering
+write to a reserved pipe before attachment. This contract rejects this ordering
 with 409 to avoid unowned queued data.
 
 * Take one FIFO write permit per connection before calling

@@ -33,3 +33,14 @@ The Spring record distinguishes actual Servlet rejection and read-timeout tests
 from product tests. The protocol record distinguishes Microsoft frames and Java
 token probes from a complete codec. No packaged Java SignalR server has been
 qualified. The independent Plan review must check the same routes and deadlines.
+
+## Revision 2 · Single Java release
+
+The previous [candidate](https://github.com/IzuLoom/Korda-Design/commit/79422d6408f6243f452c543d0160d9062a5ade42)
+could compile declarations against an older API while running the tests on
+a newer JVM. Rechecked the wrapper, emitted bytecode, package metadata,
+Java and external Kotlin callers, wire tokens and both Servlet host modes on
+JDK 27. The [build record](../research/baseline.md#jdk-27-build-probe)
+links each observation. Keep every transport, encoding and rejection case
+on this release. An unavailable Native Image toolchain cannot change the
+Java target or remove any required test.

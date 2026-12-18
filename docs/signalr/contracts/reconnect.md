@@ -3,13 +3,13 @@
 | Field | Value |
 | --- | --- |
 | Contract | `SR-ACK` |
-| Revision | 1 |
+| Revision | 2 |
 | Status | `candidate` |
 | Baseline | ASP.NET Core v11.0.1 at `eaa350d1b3433cb72cdc1c80529274914e73374e` |
 | Evidence | `source_audited` for the pinned behavior. Java runtime tests are `not_run`. |
 | Implementation | `implementation_authorized: false` |
 
-Java 25 toolchain, `--release 17`. Scope is one live server process and one logical session of one endpoint. [SR-HTTP](transports.md) owns negotiation, private token, authentication and transport epochs. [SR-WIRE](wire.md) owns complete frames. [SR-RUN](runtime.md) owns dispatch and finalization. This contract owns the private `ReplayWindow` and `ReplayPump` in `io.github.izuloom.korda.signalr.internal.runtime.replay`. No reconnect object escapes through the [Java API](../api/java.md).
+Java 27 toolchain, `--release 27`. Scope is one live server process and one logical session of one endpoint. [SR-HTTP](transports.md) owns negotiation, private token, authentication and transport epochs. [SR-WIRE](wire.md) owns complete frames. [SR-RUN](runtime.md) owns dispatch and finalization. This contract owns the private `ReplayWindow` and `ReplayPump` in `io.github.izuloom.korda.signalr.internal.runtime.replay`. No reconnect object escapes through the [Java API](../api/java.md).
 
 ## Evidence and contract boundary
 

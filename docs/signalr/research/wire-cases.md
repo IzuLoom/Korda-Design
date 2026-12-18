@@ -1,6 +1,6 @@
 # Reference codecs and frame vectors
 
-**SR-WIRE · revision 1 · mechanism_verified** for the following in-memory .NET calls and Java token checks. This is the byte oracle for [wire format](../contracts/wire.md). The checks cover only reference protocol calls and token operations. See the [separate reference host run](baseline.md) for its scope. Product interoperability remains `not_run`.
+**SR-WIRE · revision 2 · mechanism_verified** for the following in-memory .NET calls and Java token checks. This is the byte oracle for [wire format](../contracts/wire.md). The checks cover only reference protocol calls and token operations. See the [separate reference host run](baseline.md) for its scope. Product interoperability remains `not_run`.
 
 ## Inputs
 
@@ -72,7 +72,7 @@ Repeat with the [reference runtime](baseline.md) using its `dotnet bin/Debug/net
 
 ## Independent Java token check
 
-**mechanism_verified** on the same host, Eclipse Temurin 25.0.5.1+2-LTS. Fresh scratch program, `javac --release 17 -Werror -Xlint:deprecation`. These observed SHA-256 values identify the two JARs on the compiler and runtime classpaths.
+**mechanism_verified** on the same host with Homebrew OpenJDK 27.0.1.1 for both compilation and execution. Compile a fresh scratch probe with `javac --release 27 -Werror -Xlint:deprecation`. The rebuilt probe reported major version 71 under `javap -v`. These observed SHA-256 values identify the only two external JARs on both classpaths.
 
 | Input | SHA-256 |
 | --- | --- |
@@ -83,4 +83,13 @@ Read F01–F16 from this table, one pair at a time. Use a `JsonFactory` with `St
 
 In `MessagePack.DEFAULT_UNPACKER_CONFIG` disable both str/bin conversions, set both malformed and unmappable actions to `CodingErrorAction.REPORT` and cap strings at 32,768 bytes. Observed all 16 JSON and 16 binary bodies identical after round trip. JSON keys `x` and `\u0078` in the same object failed with StreamReadException. Binary `A1FF` and `C40161` requested as strings failed with MessageStringCodingException and MessageTypeException respectively.
 
-The default JVM run emitted a deprecation warning from msgpack-core's `sun.misc.Unsafe.arrayBaseOffset` call. A second JVM with `--sun-misc-unsafe-memory-access=deny -Dmsgpack.universal-buffer=true` produced the same successful byte checks and exceptions without that warning. Test both modes on JDK 25. A library must never change the host's process-wide system properties. These checks do not exercise a Java Hub codec, public API consumer, Java 17 runtime or Native Image.
+Run `jdeps --multi-release 27 --print-module-deps` on each JAR separately. Jackson Core reported `java.base`. msgpack-core reported `java.base,jdk.unsupported`. The probe used the full JDK with no module overrides. Launch a fresh JVM per row and retain standard error separately. Each JVM exited successfully with the same 32 byte comparisons and three expected rejections.
+
+| JVM options | Observed standard error |
+| --- | --- |
+| Defaults | A terminal deprecation warning for `sun.misc.Unsafe.arrayBaseOffset` in msgpack-core's `MessageBuffer` initializer |
+| `-Dmsgpack.universal-buffer=true` | Empty |
+| `--sun-misc-unsafe-memory-access=deny` | The initializer printed an `UnsupportedOperationException` for `arrayBaseOffset` before falling back to the universal buffer |
+| `--sun-misc-unsafe-memory-access=deny -Dmsgpack.universal-buffer=true` | Empty |
+
+The fallback is visible in `javap -c -p org.msgpack.core.buffer.MessageBuffer` against the pinned JAR. The host can select the universal buffer before class initialization. These results cover token operations only. Java Hub codec execution, packaged consumers and Native Image remain outside this probe.

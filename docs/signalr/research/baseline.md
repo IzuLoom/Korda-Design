@@ -17,7 +17,8 @@ the task graph. Do not infer client support from a server NuGet version.
 | [Dispatcher](https://github.com/dotnet/aspnetcore/blob/eaa350d1b3433cb72cdc1c80529274914e73374e/src/SignalR/server/Core/src/Internal/DefaultHubDispatcher.cs) and [typed proxy](https://github.com/dotnet/aspnetcore/blob/eaa350d1b3433cb72cdc1c80529274914e73374e/src/SignalR/server/Core/src/Internal/TypedClientBuilder.cs) | Observable call semantics. CLR discovery, dynamic proxy generation, DI scopes and exception types stay private to ASP.NET. |
 | [C# functional cases](https://github.com/dotnet/aspnetcore/blob/eaa350d1b3433cb72cdc1c80529274914e73374e/src/SignalR/clients/csharp/Client/test/FunctionalTests/HubConnectionTests.cs) and [hubs](https://github.com/dotnet/aspnetcore/blob/eaa350d1b3433cb72cdc1c80529274914e73374e/src/SignalR/clients/csharp/Client/test/FunctionalTests/Hubs.cs) | Official suite boots its own server. Port externally visible assertions into a driver with a replaceable base URI. |
 | [TS setup](https://github.com/dotnet/aspnetcore/blob/eaa350d1b3433cb72cdc1c80529274914e73374e/src/SignalR/clients/ts/FunctionalTests/ts/Common.ts) and [runner](https://github.com/dotnet/aspnetcore/blob/eaa350d1b3433cb72cdc1c80529274914e73374e/src/SignalR/clients/ts/FunctionalTests/scripts/run-tests.ts) | Jest receives HTTPS then HTTP base URI separated by a semicolon. The outer runner starts its own host. Preserve certificate validation in the new driver. |
-| [Spring Boot 4.2 baseline](https://docs.spring.io/spring-boot/4.2/system-requirements.html) and [4.2.0 BOM](https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-dependencies/4.2.0/spring-boot-dependencies-4.2.0.pom) | Java 17 floor, Framework 7.1.0, Tomcat 11.0.27, Servlet 6.1, Jackson BOM 3.1.8, JUnit 6.1.3. |
+| [JDK downloads](https://www.oracle.com/java/technologies/downloads/) and [Gradle 9.8.1](https://docs.gradle.org/9.8.1/release-notes.html) | JDK 27 is the current GA release. The wrapper supports it as both daemon and toolchain. |
+| [Spring Boot 4.2 baseline](https://docs.spring.io/spring-boot/4.2/system-requirements.html) and [4.2.0 BOM](https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-dependencies/4.2.0/spring-boot-dependencies-4.2.0.pom) | Boot 4.2.0 supports JDK 27. Framework 7.1.0, Tomcat 11.0.27, Servlet 6.1, Jackson BOM 3.1.8, JUnit 6.1.3. |
 
 ## Reference-only smoke run
 
@@ -62,8 +63,29 @@ acceptance, Native Image or production capacity. See the separate
 ## Host and product baseline
 
 The [Korda build](https://github.com/IzuLoom/Korda/tree/4f124b9ea4c0015abdfe4a4ec412b696699fccd1)
-uses Gradle 9.8.1 and Java 25. Its [title selector](https://github.com/IzuLoom/Korda/blob/4f124b9ea4c0015abdfe4a4ec412b696699fccd1/.github/ci/title.mjs)
+uses Gradle 9.8.1 and a dedicated MXC toolchain. Its [title selector](https://github.com/IzuLoom/Korda/blob/4f124b9ea4c0015abdfe4a4ec412b696699fccd1/.github/ci/title.mjs)
 builds MXC tasks from host arrays. A future SignalR scope needs its own selection
 flag and job. Routing SignalR through those arrays would invoke MXC. Preserve
 the existing [Gradle launcher](https://github.com/IzuLoom/Korda/blob/4f124b9ea4c0015abdfe4a4ec412b696699fccd1/.github/ci/gradle.mjs)
 and rate-limit handling. Documentation CI does not build these modules.
+
+### JDK 27 build probe
+
+`mechanism_verified` on macOS arm64 with Homebrew OpenJDK 27.0.1.1. Export
+the pinned Korda tree to a disposable directory, point `JAVA_HOME` and
+`PATH` at that JDK and disable Gradle toolchain auto-detection and download.
+With cached build dependencies, run the wrapper offline. Confirm the launcher
+and daemon with `./gradlew --version`. List `projects :mxc:tasks --all` before
+and after adding three test projects with the paths, catalog alias and
+compiler settings in [SR-ARCH](../contracts/architecture.md). Add a trivial
+Java entry point checking `Runtime.version().feature() == 27` in each project.
+Use the Java library and Maven Publish plugins with Javadoc and source JARs.
+
+The root `assemble checkAll --dry-run` completed. The lab class compiled.
+Both temporary library builds generated Javadoc with warnings fatal and
+published test coordinates to a scratch file repository. Both JAR entry
+points ran on 27.0.1.1. Each `javap -verbose` reported 71.0 and both API
+and runtime variants in each Gradle module file declared JVM 27. These were
+synthetic inputs. No product was built or qualified. See the independent
+[declaration](../api/java.md), [token](wire-cases.md) and
+[Servlet](../contracts/spring.md) probes for the other JDK 27 observations.

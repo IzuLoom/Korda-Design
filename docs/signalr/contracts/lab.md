@@ -1,6 +1,6 @@
 # Reproducible compatibility laboratory
 
-**SR-LAB · revision 1 · candidate** · SignalR-Java-01 · `implementation_authorized: false`
+**SR-LAB · revision 2 · candidate** · SignalR-Java-01 · `implementation_authorized: false`
 
 [SR-ARCH](architecture.md) defines the two libraries. The [reference record](../research/baseline.md)
 fixes the provenance of the Microsoft server, clients and tests. This contract
@@ -16,7 +16,7 @@ the same mistake.
 | .NET driver | `dotnet/Driver/` | Console application using public HubConnection APIs. An independent codec command reads and writes protocol vectors through Microsoft implementations. |
 | Second consumer | `ts/` | Node client with an explicit JSON or MessagePack protocol. Run the same supported behavioral scenarios, ensure transport choice is visible. |
 | Binary fixtures | `vectors/` | Reviewed input catalog and a deterministic, source-keyed fixture generator. No copies of upstream classes. |
-| Fault harness | `raw/` | Standalone Java 17 test client and loopback relay using JDK HTTP/WebSocket and a controlled stream endpoint. Inject logical frames and faults outside the official client. |
+| Fault harness | `raw/` | Standalone Java 27 test client and loopback relay using JDK HTTP/WebSocket and a controlled stream endpoint. Inject logical frames and faults outside the official client. |
 | Java peers | `spring-host/` | Separate Gradle consumer builds for Boot and plain MVC. Host code depends only on published APIs. |
 | Coordinator | `build.gradle.kts` and `src/` | Run discovery, fixture checks, fork management, comparison, reports. JUnit tests open real sockets. |
 
@@ -44,8 +44,8 @@ metadata for both encodings, matching the upstream
 No change to general-purpose JSON policy is implied.
 
 The other lab consumers are isolated projects in `consumers/` that resolve
-Maven POMs independently of Gradle module metadata. Run Java 17 and 25, an
-external Kotlin 2.5.0 caller and an adapter-only transitive lookup. Kotlin is
+Maven POMs independently of Gradle module metadata. Run Java 27 consumers, an
+external Kotlin 2.5.0 caller targeting JVM 27 and an adapter-only transitive lookup. Kotlin is
 a consumer compatibility probe, outside both product JARs. Put the optional
 AOT host in `native/`. Each selector gets its own Gradle project cache,
 build directory or disposable source checkout, plus private child build roots.
@@ -87,6 +87,11 @@ and repository metadata are inventoried as auxiliary files.
   "locks": "<64-hex>"
 }
 ```
+
+Populate `tools.java` with the JDK 27 vendor and full runtime version from
+the actual producer. Check every mandatory Java process against this value
+and [SR-ARCH](architecture.md) before accepting its results. Reject a mismatch
+even if all application assertions pass.
 
 Use `UPSTREAM` to locate the verified reference tree. Compute each set digest
 by sorting repository-relative POSIX paths by UTF-8 bytes. Hash the concatenation
@@ -173,9 +178,9 @@ only for these processes. Redact query strings and never disable trust checks.
 ## Required coverage
 
 For each of the five pairs in the [reference run](../research/baseline.md)
-exercise both Spring profiles on Java 25 with both official consumers. Repeat
-WebSocket JSON and MessagePack on Java 17 including Echo, streaming, shutdown
-and an authentication denial for both hosts. Exercise indirect transport
+exercise both Spring profiles on Java 27 with both official consumers.
+Include Echo, streaming, shutdown and an authentication denial on both
+WebSocket encodings for each host. Exercise indirect transport
 restrictions with raw requests. SSE with binary must fail selection. Test
 both stateful modes on WebSocket. On ordinary reconnect require fresh state.
 On resume require the same logical connection and contiguous replay.

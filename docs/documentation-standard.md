@@ -79,6 +79,8 @@ Ordinary prose may select zero checks. Follow the repository's strict
 Use `docs/signalr/README.md` for the reading order, `research/` for pinned
 observations, `contracts/` for the index and behavior, `api/` for declarations
 and `reviews/` for the executor audit. These are distinct registry classes.
-The Java 17 bytecode floor and optional Native Image trial are specific to this
-batch. Only Java production sources and Java examples are required. The MXC
-native target matrix and Kotlin consumer gate stay with MXC.
+SignalR supports only the latest generally available Java feature release,
+currently JDK 27. Apply [SR-ARCH](signalr/contracts/architecture.md) to
+compilation, tests, packaging and consumers. Product sources and tests use
+Java. The Kotlin example is an external consumer check. JVM AOT and Native
+Image are separate, optional trials. MXC keeps its own toolchain and matrix.

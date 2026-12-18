@@ -1,6 +1,6 @@
 # Architecture and delivery boundaries
 
-**SR-ARCH · revision 1 · candidate** · SignalR-Java-01 · `implementation_authorized: false`
+**SR-ARCH · revision 2 · candidate** · SignalR-Java-01 · `implementation_authorized: false`
 
 The [baseline](../research/baseline.md) fixes the ASP.NET Core 11.0.1 source,
 tools and observed reference behavior. The [registry](index.json) fixes every
@@ -38,15 +38,31 @@ retrying. Store no business command, shell access or tenant routing policy
 in the library. No compatibility claim covers a provider's service redirects,
 classic SignalR, cross-node connection recovery or future protocol versions.
 
+## Java release policy
+
+Support one Java feature release at a time, the latest generally available
+JDK. This revision selects **JDK 27**. Use the same patched GA build for
+the SignalR Gradle daemon, compiler, Javadoc, test forks, Spring hosts and
+independent consumers within a run. Record its vendor and full build.
+Reject early-access builds, preview features and a different feature
+version. Never fall back to an older toolchain. When the next GA ships,
+replace the selection in one reviewed change, update the class-file checks,
+rerun the full matrix and rebind Plan. Do not add a compatibility lane.
+
 ## Binary and source layout
 
 Use the existing [Korda wrapper and settings](https://github.com/IzuLoom/Korda/blob/4f124b9ea4c0015abdfe4a4ec412b696699fccd1/settings.gradle.kts).
 Declare three additional Gradle projects. Leave the MXC plugin, module and
-release selector intact. Use Java 25 with `options.release = 17` (Gradle
-`options.release.set(17)`), UTF-8, `-parameters`, reproducible JAR ordering,
+release selector intact. Add `signalrJava = "27"` to the version catalog.
+Use `val feature = libs.versions.signalrJava.get().toInt()` for all three projects,
+`java.toolchain.languageVersion.set(JavaLanguageVersion.of(feature))` and
+`tasks.withType<JavaCompile>().configureEach { options.release.set(feature) }`.
+Require `--release 27`, class-file version 71.0 and Gradle API and runtime
+variants with `org.gradle.jvm.version=27`. Use UTF-8, `-parameters`, reproducible JAR ordering,
 no timestamps, Gradle dependency locks and reviewed SHA-256 verification for
 new inputs. Use Java for the entire library, fixtures and JUnit tests. Reserve
-Kotlin for Gradle and CI logic. C# and TypeScript are isolated official-client
+Kotlin for Gradle and CI logic inside the build. The isolated external
+Kotlin consumer targets JVM 27. C# and TypeScript are isolated official-client
 test consumers. Maintain accurate English Javadoc on every handwritten Java
 method and constructor, including internal ones. Keep product documentation
 in source. Place no prose, raw logs or upstream source mirrors in Korda.
@@ -72,7 +88,7 @@ Use dedicated aliases in the current catalog. Never move MXC's Jackson pin.
 | Core implementation | `tools.jackson.core:jackson-core:3.1.8`, `org.msgpack:msgpack-core:0.9.12`. Streaming tokens only. |
 | Spring | [SR-SPRING](spring.md) defines the scopes. Match Spring Framework 7.1.0 and Boot BOM 4.2.0 with Servlet 6.1, WebSocket 2.2, Tomcat 11.0.27. Boot must be absent in the MVC-only linkage test. |
 | Both test suites | Existing JUnit BOM 6.1.3, Jupiter and Platform Launcher. Use JDK-provided time and concurrency interfaces. |
-| Runtime floor | Run on stock Java 17 and 25. Native Image on GraalVM 25 is optional and gets its own result. |
+| Runtime | JDK 27 only. Measure Spring AOT on this JVM separately. Attempt Native Image only with a JDK 27 toolchain that accepts the same sealed JARs. Both measurements are optional. |
 
 ## Composition and file boundaries
 

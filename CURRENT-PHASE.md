@@ -5,8 +5,8 @@ for ASP.NET Core SignalR interoperability, including ordinary Spring MVC
 integration and a Boot adapter. Target **`SignalR`** for this batch. The
 [Plan handoff](https://github.com/IzuLoom/Korda-Plan/blob/SignalR/ledger/evidence/batches/SignalR-Java-01/handoff.md)
 owns execution status. Product implementation and release are outside this
-documentation change. JVM behavior is required for eventual qualification.
-Native Image is an optional additional measurement.
+documentation change. Qualify only on JDK 27, the latest GA Java release.
+Spring AOT on the JVM and Native Image are optional, independent results.
 
 All material below preserves the earlier MXC decisions, targets and evidence.
 Its branch instructions and approvals apply only to that historical batch.
